@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+# pkg-snapshot: save or restore lists of installed packages
+set -euo pipefail
+
+SNAPSHOT_DIR="${ENV_HOME:-$HOME/env}/snapshots"
+ACTION="${1:-save}"
+
+die()  { echo "error: $*" >&2; exit 1; }
+info() { echo ":: $*"; }
+
+case "$ACTION" in
+  save)
+    mkdir -p "$SNAPSHOT_DIR"
+    info "saving package snapshots to $SNAPSHOT_DIR"
+
+    # Homebrew (macOS)
+    if command -v brew &>/dev/null; then
+      brew leaves > "$SNAPSHOT_DIR/brew.txt"
+      brew list --cask 2>/dev/null > "$SNAPSHOT_DIR/brew-cask.txt"
+      info "brew: $(wc -l < "$SNAPSHOT_DIR/brew.txt") formulae, $(wc -l < "$SNAPSHOT_DIR/brew-cask.txt") casks"
+    fi
+
+    # Flatpak (Linux)
+    if command -v flatpak &>/dev/null; then
+      flatpak list --app --columns=application 2>/dev/null > "$SNAPSHOT_DIR/flatpak.txt"
+      info "flatpak: $(wc -l < "$SNAPSHOT_DIR/flatpak.txt") apps"
+    fi
+
+    # Cargo
+    if command -v cargo &>/dev/null; then
+      cargo install --list 2>/dev/null | grep -E '^\S' | awk '{print $1}' > "$SNAPSHOT_DIR/cargo.txt"
+      info "cargo: $(wc -l < "$SNAPSHOT_DIR/cargo.txt") packages"
+    fi
+
+    # npm global
+    if command -v npm &>/dev/null; then
+      npm ls -g --depth=0 --parseable 2>/dev/null | tail -n +2 | xargs -I{} basename {} > "$SNAPSHOT_DIR/npm.txt"
+      info "npm: $(wc -l < "$SNAPSHOT_DIR/npm.txt") global packages"
+    fi
+
+    # Go binaries
+    if [ -d "${GOPATH:-$HOME/.local/go}/bin" ]; then
+      ls "${GOPATH:-$HOME/.local/go}/bin" > "$SNAPSHOT_DIR/go.txt"
+      info "go: $(wc -l < "$SNAPSHOT_DIR/go.txt") binaries"
+    fi
+
+    # pip (user)
+    if command -v pip3 &>/dev/null; then
+      pip3 list --user --format=freeze 2>/dev/null | cut -d= -f1 > "$SNAPSHOT_DIR/pip.txt"
+      info "pip: $(wc -l < "$SNAPSHOT_DIR/pip.txt") user packages"
+    fi
+
+    # Pipx
+    if command -v pipx &>/dev/null; then
+      pipx list --short 2>/dev/null | awk '{print $1}' > "$SNAPSHOT_DIR/pipx.txt"
+      info "pipx: $(wc -l < "$SNAPSHOT_DIR/pipx.txt") packages"
+    fi
+
+    info "done. commit snapshots/ to track changes over time"
+    ;;
+
+  restore)
+    [ -d "$SNAPSHOT_DIR" ] || die "no snapshots found at $SNAPSHOT_DIR — run 'pkg-snapshot save' first"
+    info "restoring packages from $SNAPSHOT_DIR"
+
+    if [ -f "$SNAPSHOT_DIR/brew.txt" ] && command -v brew &>/dev/null; then
+      info "restoring brew formulae..."
+      xargs brew install < "$SNAPSHOT_DIR/brew.txt" || true
+      if [ -f "$SNAPSHOT_DIR/brew-cask.txt" ]; then
+        xargs brew install --cask < "$SNAPSHOT_DIR/brew-cask.txt" || true
+      fi
+    fi
+
+    if [ -f "$SNAPSHOT_DIR/flatpak.txt" ] && command -v flatpak &>/dev/null; then
+      info "restoring flatpaks..."
+      while IFS= read -r app; do
+        flatpak install -y flathub "$app" 2>/dev/null || true
+      done < "$SNAPSHOT_DIR/flatpak.txt"
+    fi
+
+    if [ -f "$SNAPSHOT_DIR/cargo.txt" ] && command -v cargo &>/dev/null; then
+      info "restoring cargo packages..."
+      xargs cargo install < "$SNAPSHOT_DIR/cargo.txt" || true
+    fi
+
+    if [ -f "$SNAPSHOT_DIR/npm.txt" ] && command -v npm &>/dev/null; then
+      info "restoring npm global packages..."
+      xargs npm install -g < "$SNAPSHOT_DIR/npm.txt" || true
+    fi
+
+    if [ -f "$SNAPSHOT_DIR/pipx.txt" ] && command -v pipx &>/dev/null; then
+      info "restoring pipx packages..."
+      xargs -I{} pipx install {} < "$SNAPSHOT_DIR/pipx.txt" || true
+    fi
+
+    info "done. some packages may need manual install (go binaries, pip)"
+    ;;
+
+  diff)
+    [ -d "$SNAPSHOT_DIR" ] || die "no snapshots found — run 'pkg-snapshot save' first"
+    # Save to temp, diff against saved
+    tmp=$(mktemp -d)
+    trap "rm -rf $tmp" EXIT
+
+    changed=false
+    for file in "$SNAPSHOT_DIR"/*.txt; do
+      name=$(basename "$file" .txt)
+      case "$name" in
+        brew)       command -v brew &>/dev/null && brew leaves > "$tmp/$name.txt" || continue ;;
+        brew-cask)  command -v brew &>/dev/null && brew list --cask 2>/dev/null > "$tmp/$name.txt" || continue ;;
+        flatpak)    command -v flatpak &>/dev/null && flatpak list --app --columns=application 2>/dev/null > "$tmp/$name.txt" || continue ;;
+        cargo)      command -v cargo &>/dev/null && cargo install --list 2>/dev/null | grep -E '^\S' | awk '{print $1}' > "$tmp/$name.txt" || continue ;;
+        npm)        command -v npm &>/dev/null && npm ls -g --depth=0 --parseable 2>/dev/null | tail -n +2 | xargs -I{} basename {} > "$tmp/$name.txt" || continue ;;
+        pipx)       command -v pipx &>/dev/null && pipx list --short 2>/dev/null | awk '{print $1}' > "$tmp/$name.txt" || continue ;;
+        *)          continue ;;
+      esac
+      d=$(diff "$file" "$tmp/$name.txt" 2>/dev/null || true)
+      if [ -n "$d" ]; then
+        changed=true
+        echo "[$name]"
+        echo "$d"
+        echo ""
+      fi
+    done
+    $changed || info "no changes since last snapshot"
+    ;;
+
+  *)
+    echo "usage: pkg-snapshot {save|restore|diff}"
+    exit 1
+    ;;
+esac
