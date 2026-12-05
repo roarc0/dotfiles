@@ -1,0 +1,163 @@
+#!/usr/bin/env bash
+# ventoy-upgrade: detect Ventoy USB devices, show version, upgrade selected one
+set -euo pipefail
+
+GITHUB_API="https://api.github.com/repos/ventoy/Ventoy/releases/latest"
+WORK_DIR="/tmp/ventoy-upgrade-$$"
+
+die()  { echo "error: $*" >&2; exit 1; }
+info() { echo ":: $*"; }
+cleanup() { rm -rf "$WORK_DIR"; }
+trap cleanup EXIT
+
+# --- detection ---
+
+# Returns list of disk paths (/dev/sdX) that carry Ventoy partitions
+find_ventoy_disks() {
+    # lsblk: NAME LABEL TYPE PKNAME (no headers, raw paths)
+    lsblk -npo NAME,LABEL,TYPE,PKNAME 2>/dev/null | \
+    awk '($2=="Ventoy" || $2=="VTOYEFI") && $3=="part" { print $4 }' | \
+    sort -u
+}
+
+# Try to read the Ventoy version string embedded in the first partition's data
+# Ventoy writes "1.0.XX" in the boot binary; strings catches it reliably enough.
+read_installed_version() {
+    local disk="$1" ver=""
+
+    # Read version from VTOYEFI partition's grub.cfg
+    local efi_part
+    efi_part=$(lsblk -nlpo NAME,LABEL "$disk" 2>/dev/null | awk '$2=="VTOYEFI"{print $1}' | head -1)
+    if [[ -n "$efi_part" ]]; then
+        local mnt auto_mounted=false
+        mnt=$(lsblk -nlpo MOUNTPOINT "$efi_part" 2>/dev/null | awk 'NF{print;exit}')
+        if [[ -z "$mnt" ]]; then
+            mnt=$(udisksctl mount -b "$efi_part" 2>/dev/null | grep -oP 'at \K/.+' || true)
+            [[ -n "$mnt" ]] && auto_mounted=true
+        fi
+        if [[ -n "$mnt" ]]; then
+            ver=$(grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' "$mnt/grub/grub.cfg" 2>/dev/null | head -1 || true)
+            $auto_mounted && udisksctl unmount -b "$efi_part" &>/dev/null || true
+        fi
+    fi
+    [[ -n "$ver" ]] && { echo "$ver"; return; }
+}
+
+# --- latest release ---
+
+fetch_latest_info() {
+    curl -sf "$GITHUB_API"
+}
+
+latest_version() {
+    local json="$1"
+    echo "$json" | grep -Eo '"tag_name":\s*"v?[^"]*"' | head -1 | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+'
+}
+
+latest_tarball_url() {
+    local json="$1"
+    # Ventoy releases: ventoy-X.Y.Z-linux.tar.gz
+    echo "$json" | grep -o '"browser_download_url": "[^"]*"' \
+        | grep -i 'linux\.tar\.gz' \
+        | head -1 \
+        | awk -F'"' '{print $4}'
+}
+
+# --- main ---
+
+mapfile -t disks < <(find_ventoy_disks)
+
+if [[ ${#disks[@]} -eq 0 ]]; then
+    die "no Ventoy USB device detected. Plug it in and try again."
+fi
+
+echo ""
+echo "Ventoy devices found:"
+echo ""
+
+declare -a menu_items
+for disk in "${disks[@]}"; do
+    model=$(lsblk -ndo MODEL "$disk" 2>/dev/null | xargs || echo "unknown")
+    size=$(lsblk -ndo SIZE "$disk" 2>/dev/null | xargs || echo "?")
+    installed=$(read_installed_version "$disk" || true)
+    installed="${installed:-unknown}"
+    printf "  %s  %s %s  [ventoy %s]\n" "$disk" "$model" "$size" "$installed"
+    menu_items+=("$disk ($model $size, ventoy $installed)")
+done
+echo ""
+
+if [[ ${#disks[@]} -eq 1 ]]; then
+    selected_disk="${disks[0]}"
+    info "one device found, selecting $selected_disk"
+else
+    PS3="Select device to upgrade: "
+    select choice in "${menu_items[@]}" "quit"; do
+        case "$REPLY" in
+            [1-9]*)
+                idx=$(( REPLY - 1 ))
+                if [[ $idx -lt ${#disks[@]} ]]; then
+                    selected_disk="${disks[$idx]}"
+                    break
+                fi
+                ;;
+            "") ;;
+            *) [[ "${choice:-}" == "quit" ]] && { info "aborted"; exit 0; } ;;
+        esac
+        echo "invalid selection"
+    done
+fi
+
+[[ -z "${selected_disk:-}" ]] && die "no device selected"
+
+info "fetching latest Ventoy release info..."
+release_json=$(fetch_latest_info) || die "failed to fetch GitHub release info"
+new_ver=$(latest_version "$release_json")
+tarball_url=$(latest_tarball_url "$release_json")
+
+[[ -z "$new_ver" ]]      && die "could not parse latest version from GitHub"
+[[ -z "$tarball_url" ]]  && die "could not find tarball URL in GitHub release"
+
+installed_ver=$(read_installed_version "$selected_disk" || true)
+installed_ver="${installed_ver:-unknown}"
+
+echo ""
+echo "  device  : $selected_disk"
+echo "  current : ${installed_ver:-unknown}"
+echo "  latest  : $new_ver"
+echo "  source  : $tarball_url"
+echo ""
+
+if [[ "$installed_ver" == "$new_ver" ]]; then
+    read -rp "already up to date. upgrade anyway? [y/N] " confirm
+    [[ "${confirm,,}" != "y" ]] && { info "nothing to do"; exit 0; }
+fi
+
+read -rp "upgrade $selected_disk to Ventoy $new_ver? [y/N] " confirm
+[[ "${confirm,,}" != "y" ]] && { info "aborted"; exit 0; }
+
+mkdir -p "$WORK_DIR"
+tarball="$WORK_DIR/ventoy.tar.gz"
+
+info "downloading Ventoy $new_ver..."
+curl -L --progress-bar "$tarball_url" -o "$tarball"
+
+info "extracting..."
+tar -xf "$tarball" -C "$WORK_DIR"
+
+script=$(find "$WORK_DIR" -type f -name 'Ventoy2Disk.sh' | head -1)
+[[ -z "$script" ]] && die "Ventoy2Disk.sh not found in extracted archive"
+chmod +x "$script"
+
+# unmount all partitions on the device before upgrading
+mounted_parts=$(lsblk -nlpo NAME,MOUNTPOINT "$selected_disk" 2>/dev/null | awk '$2!=""{print $1}')
+if [[ -n "$mounted_parts" ]]; then
+    info "unmounting partitions on $selected_disk..."
+    while IFS= read -r part; do
+        sudo umount "$part" && info "  unmounted $part" || die "failed to unmount $part"
+    done <<< "$mounted_parts"
+fi
+
+info "running upgrade..."
+sudo "$script" -u "$selected_disk"
+
+info "done. Ventoy $new_ver installed on $selected_disk"
