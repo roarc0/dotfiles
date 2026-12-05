@@ -49,23 +49,14 @@ setopt appendhistory
 # bun
 export BUN_INSTALL="$HOME/.bun"
 export PATH="$BUN_INSTALL/bin:$PATH"
+[ -s "$HOME/.bun/_bun" ] && source "$HOME/.bun/_bun"
 
-# To customize prompt, run `p10k configure` or edit ~/.p10k.zsh.
-#[[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
-
-
+# nvm
 export NVM_DIR="$HOME/.nvm"
-[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
-[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
-
-#source <(openclaw completion --shell zsh)
+[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"
 
 export PATH="$HOME/.npm-global/bin:$PATH"
-# Added by Antigravity
-export PATH="$HOME/.antigravity/antigravity/bin:$PATH"
-
-# bun completions
-[ -d "/$HOME/.bun/_bun" ] && source "/Users/roarc/.bun/_bun"
 
 # LLM-related environment
 alias claude-mem='bun "$HOME/.claude/plugins/marketplaces/thedotmack/plugin/scripts/worker-service.cjs"'
@@ -73,11 +64,5 @@ export PATH="$PATH:$HOME/.lmstudio/bin"
 export LLAMA_CPP_PATH="$HOME/.local/llama.cpp"
 export PATH="$PATH:$LLAMA_CPP_PATH"
 
-# Added by LM Studio CLI (lms)
-export PATH="$PATH:/home/roarc/.lmstudio/bin"
-# End of LM Studio CLI section
-
-
-
-# Added by Antigravity CLI installer
-export PATH="/home/roarc/.local/bin:$PATH"
+# Antigravity
+[ -d "$HOME/.antigravity" ] && export PATH="$HOME/.antigravity/antigravity/bin:$PATH"
