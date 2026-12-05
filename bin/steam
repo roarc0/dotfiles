@@ -1,2 +1,2 @@
 #!/bin/sh
-flatpak run --env=XMODIFIERS="" com.valvesoftware.Steam
+exec taskset -c 0-11 flatpak run --env=XMODIFIERS="" --env=PROTON_USE_NTSYNC=1 com.valvesoftware.Steam

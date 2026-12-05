@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+LOCALLLM=~/repos/localllm
+
+# Load config
+source "$LOCALLLM/.env"
+
+# Resolve just-managed paths
+LLAMA_PID="$LOCALLLM/server.pid"
+
+# Start llama-server if not running
+if ! ([ -f "$LLAMA_PID" ] && kill -0 "$(cat "$LLAMA_PID")" 2>/dev/null); then
+    echo "Starting llama-server..."
+    (cd "$LOCALLLM" && just start gpt-oss-20b)
+fi
+
+# Export API key so codex can find it (matches env_key in config.toml)
+export LLAMA_SERVER_API_KEY
+
+# Launch Codex with local profile in the configured workdir
+target="${1:-${CLAUDE_WORKDIR:-$HOME}}"
+echo "Launching Codex (local) in $target"
+cd "$target"
+exec codex --profile local --sandbox danger-full-access --approve-for-me

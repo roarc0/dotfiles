@@ -38,6 +38,29 @@ do_on() {
     need_root_cmd bash -c 'echo 0 > /sys/devices/system/cpu/intel_pstate/no_turbo'
   fi
 
+  # EPP: tell pstate driver to favour raw performance
+  for epp in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/energy_performance_preference; do
+    [[ -w $epp ]] || continue
+    need_root_cmd bash -c "echo performance > $epp" || true
+  done
+
+  # ntsync: faster NT sync primitives for Proton/Wine
+  local ntsync_conf=/etc/modules-load.d/ntsync.conf
+  if [[ ! -f $ntsync_conf ]]; then
+    LOG "Persisting ntsync -> $ntsync_conf"
+    need_root_cmd bash -c "echo ntsync > $ntsync_conf" || ERR "could not write $ntsync_conf"
+  fi
+
+  local ntsync_profile=/etc/profile.d/ntsync.sh
+  if ! grep -qr 'PROTON_USE_NTSYNC' /etc/profile /etc/profile.d/ /etc/environment 2>/dev/null; then
+    LOG "Persisting PROTON_USE_NTSYNC -> $ntsync_profile"
+    need_root_cmd bash -c "echo 'export PROTON_USE_NTSYNC=1' > $ntsync_profile" || ERR "could not write $ntsync_profile"
+  fi
+  if [[ ! -e /dev/ntsync ]]; then
+    LOG "Loading ntsync module"
+    need_root_cmd modprobe ntsync || ERR "modprobe ntsync failed — skipping"
+  fi
+
   # if command -v powerprofilesctl &>/dev/null; then
   #   LOG "powerprofilesctl performance"
   #   powerprofilesctl set performance || true
@@ -49,6 +72,11 @@ do_on() {
 do_off() {
   ensure_cpupower
   set_governor_all schedutil || true
+
+  for epp in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/energy_performance_preference; do
+    [[ -w $epp ]] || continue
+    need_root_cmd bash -c "echo balance_performance > $epp" || true
+  done
   # if command -v powerprofilesctl &>/dev/null; then
   #   LOG "powerprofilesctl balanced"
   #   powerprofilesctl set balanced || true

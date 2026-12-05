@@ -1,5 +1,9 @@
 #!/bin/sh
 sudo env "PATH=$PATH" sh -c '
+cd /var/lib/repos/gentoo
+sudo git reset --hard origin/master
+sudo git clean -xf .
+cd -
 emerge --sync
 emerge -uaDNv --autounmask --autounmask-write --with-bdeps=y --backtrack=10 --keep-going world
 dispatch-conf

@@ -448,4 +448,5 @@
     "**/.forgejo/workflows/*.yml",
     "**/.forgejo/workflows/*.yaml"
   ],
+  "claudeCode.hideOnboarding": true,
 }
