@@ -124,6 +124,8 @@ printf "\nPATH checks\n"
 IFS=: read -ra path_entries <<< "$PATH"
 for p in "${path_entries[@]}"; do
   [ -z "$p" ] && continue
+  # Skip transient plugin/cache paths
+  case "$p" in .claude/plugins/*|*/.claude/plugins/*) continue ;; esac
   if [ ! -d "$p" ]; then
     warn "PATH entry does not exist: $p"
   fi
@@ -135,8 +137,8 @@ hardcoded_found=false
 while IFS= read -r match; do
   warn "hardcoded username: $match"
   hardcoded_found=true
-done < <(grep -rn "/Users/$USER/\|/home/$USER/" "$DOTFILES" --include='*' 2>/dev/null \
-  | grep -v '\.git/' | grep -v '.bak' || true)
+done < <(grep -rn "/Users/$USER/\|/home/$USER/" "$DOTFILES" 2>/dev/null \
+  | grep -v -e '\.git/' -e '.bak' -e '/\.claude/' -e '/Code/' -e 'gtk-.*/bookmarks' || true)
 if [ "$hardcoded_found" = false ]; then
   ok "no hardcoded /home/$USER or /Users/$USER paths in dotfiles"
 fi
