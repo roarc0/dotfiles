@@ -98,5 +98,6 @@
   "effortLevel": "medium",
   "prefersReducedMotion": true,
   "skipDangerousModePermissionPrompt": true,
-  "terminalProgressBarEnabled": false
+  "terminalProgressBarEnabled": false,
+  "model": "opus[1m]"
 }
