@@ -1,0 +1,184 @@
+{
+  "version": 2,
+  "plugins": {
+    "rust-analyzer-lsp@claude-plugins-official": [
+      {
+        "scope": "user",
+        "installPath": "/home/roarc/.claude/plugins/cache/claude-plugins-official/rust-analyzer-lsp/1.0.0",
+        "version": "1.0.0",
+        "installedAt": "2026-03-27T20:07:22.751Z",
+        "lastUpdated": "2026-03-27T20:07:22.751Z"
+      }
+    ],
+    "superpowers@claude-plugins-official": [
+      {
+        "scope": "user",
+        "installPath": "/home/roarc/.claude/plugins/cache/claude-plugins-official/superpowers/5.0.7",
+        "version": "5.0.7",
+        "installedAt": "2026-03-27T20:32:17.041Z",
+        "lastUpdated": "2026-03-31T21:10:35.343Z",
+        "gitCommitSha": "eafe962b18f6c5dc70fb7c8cc7e83e61f4cdde06"
+      }
+    ],
+    "context7@claude-plugins-official": [
+      {
+        "scope": "user",
+        "installPath": "/home/roarc/.claude/plugins/cache/claude-plugins-official/context7/unknown",
+        "version": "unknown",
+        "installedAt": "2026-03-27T20:32:17.079Z",
+        "lastUpdated": "2026-03-27T20:32:17.079Z"
+      }
+    ],
+    "code-review@claude-plugins-official": [
+      {
+        "scope": "user",
+        "installPath": "/home/roarc/.claude/plugins/cache/claude-plugins-official/code-review/unknown",
+        "version": "unknown",
+        "installedAt": "2026-03-27T20:32:17.095Z",
+        "lastUpdated": "2026-03-27T20:32:17.095Z"
+      }
+    ],
+    "code-simplifier@claude-plugins-official": [
+      {
+        "scope": "user",
+        "installPath": "/home/roarc/.claude/plugins/cache/claude-plugins-official/code-simplifier/1.0.0",
+        "version": "1.0.0",
+        "installedAt": "2026-03-27T20:32:17.107Z",
+        "lastUpdated": "2026-03-27T20:32:17.107Z"
+      }
+    ],
+    "feature-dev@claude-plugins-official": [
+      {
+        "scope": "user",
+        "installPath": "/home/roarc/.claude/plugins/cache/claude-plugins-official/feature-dev/unknown",
+        "version": "unknown",
+        "installedAt": "2026-03-27T20:32:17.119Z",
+        "lastUpdated": "2026-03-27T20:32:17.119Z"
+      }
+    ],
+    "ralph-loop@claude-plugins-official": [
+      {
+        "scope": "user",
+        "installPath": "/home/roarc/.claude/plugins/cache/claude-plugins-official/ralph-loop/1.0.0",
+        "version": "1.0.0",
+        "installedAt": "2026-03-27T20:32:17.132Z",
+        "lastUpdated": "2026-03-29T08:36:05.900Z"
+      }
+    ],
+    "claude-md-management@claude-plugins-official": [
+      {
+        "scope": "user",
+        "installPath": "/home/roarc/.claude/plugins/cache/claude-plugins-official/claude-md-management/1.0.0",
+        "version": "1.0.0",
+        "installedAt": "2026-03-27T20:32:17.147Z",
+        "lastUpdated": "2026-03-27T20:32:17.147Z"
+      }
+    ],
+    "skill-creator@claude-plugins-official": [
+      {
+        "scope": "user",
+        "installPath": "/home/roarc/.claude/plugins/cache/claude-plugins-official/skill-creator/unknown",
+        "version": "unknown",
+        "installedAt": "2026-03-27T20:32:17.161Z",
+        "lastUpdated": "2026-03-27T20:32:17.161Z"
+      }
+    ],
+    "commit-commands@claude-plugins-official": [
+      {
+        "scope": "user",
+        "installPath": "/home/roarc/.claude/plugins/cache/claude-plugins-official/commit-commands/unknown",
+        "version": "unknown",
+        "installedAt": "2026-03-27T20:32:17.175Z",
+        "lastUpdated": "2026-03-27T20:32:17.175Z"
+      }
+    ],
+    "telegram@claude-plugins-official": [
+      {
+        "scope": "user",
+        "installPath": "/home/roarc/.claude/plugins/cache/claude-plugins-official/telegram/0.0.6",
+        "version": "0.0.6",
+        "installedAt": "2026-03-27T20:32:17.187Z",
+        "lastUpdated": "2026-04-15T19:02:33.052Z"
+      }
+    ],
+    "gopls-lsp@claude-plugins-official": [
+      {
+        "scope": "user",
+        "installPath": "/home/roarc/.claude/plugins/cache/claude-plugins-official/gopls-lsp/1.0.0",
+        "version": "1.0.0",
+        "installedAt": "2026-03-27T20:32:17.202Z",
+        "lastUpdated": "2026-03-27T20:32:17.202Z"
+      }
+    ],
+    "caveman@caveman": [
+      {
+        "scope": "user",
+        "installPath": "/home/roarc/.claude/plugins/cache/caveman/caveman/63e797cd753b",
+        "version": "63e797cd753b",
+        "installedAt": "2026-04-14T18:00:29.882Z",
+        "lastUpdated": "2026-04-14T18:00:29.882Z",
+        "gitCommitSha": "63e797cd753b301374947a5ed975c21775d962b9"
+      }
+    ],
+    "claude-mem@thedotmack": [
+      {
+        "scope": "user",
+        "installPath": "/home/roarc/.claude/plugins/cache/thedotmack/claude-mem/12.1.0",
+        "version": "12.1.0",
+        "installedAt": "2026-04-14T18:01:38.708Z",
+        "lastUpdated": "2026-04-14T18:01:38.708Z",
+        "gitCommitSha": "cde4faae2f33f92d2092ca87537b17b837fdcfb7"
+      }
+    ],
+    "cli-anything@cli-anything": [
+      {
+        "scope": "user",
+        "installPath": "/home/roarc/.claude/plugins/cache/cli-anything/cli-anything/c05cfe1cf266",
+        "version": "c05cfe1cf266",
+        "installedAt": "2026-04-14T18:02:07.619Z",
+        "lastUpdated": "2026-04-14T18:02:07.619Z",
+        "gitCommitSha": "c05cfe1cf266e474076009d14d2a0c56e72705fa"
+      }
+    ],
+    "engineering-skills@claude-code-skills": [
+      {
+        "scope": "user",
+        "installPath": "/home/roarc/.claude/plugins/cache/claude-code-skills/engineering-skills/2.2.0",
+        "version": "2.2.0",
+        "installedAt": "2026-04-14T18:08:06.617Z",
+        "lastUpdated": "2026-04-14T18:08:06.617Z",
+        "gitCommitSha": "f567c61def3fb86046d7242b4bf27fceb63ad8b4"
+      }
+    ],
+    "compound-engineering@compound-engineering-plugin": [
+      {
+        "scope": "user",
+        "installPath": "/home/roarc/.claude/plugins/cache/compound-engineering-plugin/compound-engineering/2.65.0",
+        "version": "2.65.0",
+        "installedAt": "2026-04-14T18:08:35.334Z",
+        "lastUpdated": "2026-04-14T18:08:35.334Z",
+        "gitCommitSha": "a55990387d48fa7af598880746ff862cc8f10acd"
+      }
+    ],
+    "claude-hud@claude-hud": [
+      {
+        "scope": "user",
+        "installPath": "/home/roarc/.claude/plugins/cache/claude-hud/claude-hud/0.0.12",
+        "version": "0.0.12",
+        "installedAt": "2026-04-14T18:09:09.421Z",
+        "lastUpdated": "2026-04-14T18:09:09.421Z",
+        "gitCommitSha": "bfde7cfd9689faa35fca1aacb08960de3c837ffc"
+      }
+    ],
+    "ponytail@ponytail": [
+      {
+        "scope": "user",
+        "installPath": "/home/roarc/.claude/plugins/cache/ponytail/ponytail/4.2.0",
+        "version": "4.2.0",
+        "installedAt": "2026-06-14T15:39:58.114Z",
+        "lastUpdated": "2026-06-14T15:39:58.114Z",
+        "gitCommitSha": "92efc4a6481dc47caaa32f4dcea0610a1b7cfe56"
+      }
+    ]
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "claude-plugins-official": {
+    "source": {
+      "source": "github",
+      "repo": "anthropics/claude-plugins-official"
+    },
+    "installLocation": "/home/roarc/.claude/plugins/marketplaces/claude-plugins-official",
+    "lastUpdated": "2026-04-20T18:44:46.769Z"
+  },
+  "caveman": {
+    "source": {
+      "source": "github",
+      "repo": "JuliusBrussee/caveman"
+    },
+    "installLocation": "/home/roarc/.claude/plugins/marketplaces/caveman",
+    "lastUpdated": "2026-04-14T18:00:29.118Z"
+  },
+  "thedotmack": {
+    "source": {
+      "source": "github",
+      "repo": "thedotmack/claude-mem"
+    },
+    "installLocation": "/home/roarc/.claude/plugins/marketplaces/thedotmack",
+    "lastUpdated": "2026-04-14T18:01:27.017Z"
+  },
+  "cli-anything": {
+    "source": {
+      "source": "github",
+      "repo": "HKUDS/CLI-Anything"
+    },
+    "installLocation": "/home/roarc/.claude/plugins/marketplaces/cli-anything",
+    "lastUpdated": "2026-04-14T18:02:05.440Z"
+  },
+  "everything-claude-code": {
+    "source": {
+      "source": "git",
+      "url": "https://github.com/affaan-m/everything-claude-code.git"
+    },
+    "installLocation": "/home/roarc/.claude/plugins/marketplaces/everything-claude-code",
+    "lastUpdated": "2026-04-14T18:04:57.130Z"
+  },
+  "claude-code-skills": {
+    "source": {
+      "source": "github",
+      "repo": "alirezarezvani/claude-skills"
+    },
+    "installLocation": "/home/roarc/.claude/plugins/marketplaces/claude-code-skills",
+    "lastUpdated": "2026-04-14T18:07:23.446Z"
+  },
+  "compound-engineering-plugin": {
+    "source": {
+      "source": "github",
+      "repo": "EveryInc/compound-engineering-plugin"
+    },
+    "installLocation": "/home/roarc/.claude/plugins/marketplaces/compound-engineering-plugin",
+    "lastUpdated": "2026-04-14T18:08:31.042Z"
+  },
+  "claude-hud": {
+    "source": {
+      "source": "github",
+      "repo": "jarrodwatts/claude-hud"
+    },
+    "installLocation": "/home/roarc/.claude/plugins/marketplaces/claude-hud",
+    "lastUpdated": "2026-04-14T18:09:06.785Z"
+  },
+  "ponytail": {
+    "source": {
+      "source": "github",
+      "repo": "DietrichGebert/ponytail"
+    },
+    "installLocation": "/home/roarc/.claude/plugins/marketplaces/ponytail",
+    "lastUpdated": "2026-06-14T15:39:46.271Z"
+  }
+}

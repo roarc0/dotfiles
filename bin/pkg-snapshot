@@ -2,7 +2,8 @@
 # pkg-snapshot: save or restore lists of installed packages
 set -euo pipefail
 
-SNAPSHOT_DIR="${ENV_HOME:-$HOME/env}/snapshots"
+HOST="$(hostname -s 2>/dev/null || echo unknown)"
+SNAPSHOT_DIR="${ENV_HOME:-$HOME/env}/data/snapshots/$HOST"
 ACTION="${1:-save}"
 
 die()  { echo "error: $*" >&2; exit 1; }
@@ -34,8 +35,8 @@ case "$ACTION" in
 
     # npm global
     if command -v npm &>/dev/null; then
-      npm ls -g --depth=0 --parseable 2>/dev/null | tail -n +2 | xargs -I{} basename {} > "$SNAPSHOT_DIR/npm.txt"
-      info "npm: $(wc -l < "$SNAPSHOT_DIR/npm.txt") global packages"
+      npm ls -g --depth=0 --parseable 2>/dev/null | tail -n +2 | while IFS= read -r p; do basename "$p"; done > "$SNAPSHOT_DIR/npm.txt" || true
+      [ -s "$SNAPSHOT_DIR/npm.txt" ] && info "npm: $(wc -l < "$SNAPSHOT_DIR/npm.txt") global packages"
     fi
 
     # Go binaries
@@ -46,8 +47,8 @@ case "$ACTION" in
 
     # pip (user)
     if command -v pip3 &>/dev/null; then
-      pip3 list --user --format=freeze 2>/dev/null | cut -d= -f1 > "$SNAPSHOT_DIR/pip.txt"
-      info "pip: $(wc -l < "$SNAPSHOT_DIR/pip.txt") user packages"
+      pip3 list --user --format=freeze 2>/dev/null | cut -d= -f1 > "$SNAPSHOT_DIR/pip.txt" || true
+      [ -s "$SNAPSHOT_DIR/pip.txt" ] && info "pip: $(wc -l < "$SNAPSHOT_DIR/pip.txt") user packages"
     fi
 
     # Pipx
@@ -110,7 +111,7 @@ case "$ACTION" in
         brew-cask)  command -v brew &>/dev/null && brew list --cask 2>/dev/null > "$tmp/$name.txt" || continue ;;
         flatpak)    command -v flatpak &>/dev/null && flatpak list --app --columns=application 2>/dev/null > "$tmp/$name.txt" || continue ;;
         cargo)      command -v cargo &>/dev/null && cargo install --list 2>/dev/null | grep -E '^\S' | awk '{print $1}' > "$tmp/$name.txt" || continue ;;
-        npm)        command -v npm &>/dev/null && npm ls -g --depth=0 --parseable 2>/dev/null | tail -n +2 | xargs -I{} basename {} > "$tmp/$name.txt" || continue ;;
+        npm)        command -v npm &>/dev/null && npm ls -g --depth=0 --parseable 2>/dev/null | tail -n +2 | while IFS= read -r p; do basename "$p"; done > "$tmp/$name.txt" || continue ;;
         pipx)       command -v pipx &>/dev/null && pipx list --short 2>/dev/null | awk '{print $1}' > "$tmp/$name.txt" || continue ;;
         *)          continue ;;
       esac

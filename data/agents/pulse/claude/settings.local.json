@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(flatpak list:*)",
+      "Bash(flatpak remote-info:*)",
+      "Bash(flatpak info:*)",
+      "Bash(dmesg --since \"1 hour ago\")"
+    ]
+  }
+}

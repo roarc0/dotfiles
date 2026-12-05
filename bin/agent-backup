@@ -1,0 +1,201 @@
+#!/usr/bin/env bash
+# agent-backup: backup non-sensitive config from AI coding agents
+# Covers: Claude Code, Codex, Cursor
+set -euo pipefail
+
+HOST="$(hostname -s 2>/dev/null || echo unknown)"
+BACKUP_DIR="${ENV_HOME:-$HOME/env}/data/agents/$HOST"
+ACTION="${1:-save}"
+
+die()  { echo "error: $*" >&2; exit 1; }
+info() { echo ":: $*"; }
+
+# Files/patterns to never copy (secrets, caches, sessions)
+is_sensitive() {
+    case "$1" in
+        *.credentials*|*auth.json*|*oauth*|*.lock|*history.jsonl) return 0 ;;
+        *sessions/*|*session-env/*|*file-history/*|*paste-cache/*) return 0 ;;
+        *cache/*|*tasks/*|*debug/*|*telemetry/*|*statsig/*|*backups/*) return 0 ;;
+        *stats-cache*|*policy-limits*|*mcp-needs-auth*|*.sqlite*) return 0 ;;
+        *shell-snapshots/*|*ide/*|*projects/*) return 0 ;;
+        */.tmp/*|*/tmp/*|*/log/*|*/logs/*|*ipc/*) return 0 ;;
+        *thread_history*|*thread-writer*|*session_index*) return 0 ;;
+        *queue_*|*goals_*|*memories_*|*state_*|*logs_*) return 0 ;;
+        *app-server-*|*models_cache*|*.hook-trust/*) return 0 ;;
+        *tui-thread-*|*shell_snapshots/*) return 0 ;;
+        *install-counts-cache*) return 0 ;;
+        */.caveman-active|*/.ponytail-active|*/.last-cleanup) return 0 ;;
+        */.gitignore) return 0 ;;
+    esac
+    return 1
+}
+
+copy_safe() {
+    local src="$1" dest="$2" count=0
+    [ -e "$src" ] || return 0
+    while IFS= read -r -d '' file; do
+        rel="${file#$src/}"
+        is_sensitive "$rel" && continue
+        mkdir -p "$dest/$(dirname "$rel")"
+        cp -a "$file" "$dest/$rel"
+        count=$((count + 1))
+    done < <(find "$src" -maxdepth 4 -type f -print0 2>/dev/null)
+    echo "$count"
+}
+
+case "$ACTION" in
+  save)
+    info "backing up agent configs to $BACKUP_DIR"
+
+    # --- Claude Code ---
+    if [ -d "$HOME/.claude" ]; then
+        dest="$BACKUP_DIR/claude"
+        rm -rf "$dest"
+        mkdir -p "$dest"
+
+        # Specific files we want
+        for f in settings.json settings.local.json statusline.sh; do
+            [ -f "$HOME/.claude/$f" ] && cp "$HOME/.claude/$f" "$dest/"
+        done
+
+        # Plugins: installed list, config, marketplaces list
+        if [ -d "$HOME/.claude/plugins" ]; then
+            mkdir -p "$dest/plugins"
+            for f in installed_plugins.json known_marketplaces.json config.json blocklist.json; do
+                [ -f "$HOME/.claude/plugins/$f" ] && cp "$HOME/.claude/plugins/$f" "$dest/plugins/"
+            done
+        fi
+
+        # Claude HUD config (user-specific, not auto-generated)
+        if [ -d "$HOME/.claude/plugins/claude-hud" ]; then
+            mkdir -p "$dest/plugins/claude-hud"
+            find "$HOME/.claude/plugins/claude-hud" -maxdepth 1 -type f -name '*.json' -print0 2>/dev/null | \
+            while IFS= read -r -d '' f; do
+                cp "$f" "$dest/plugins/claude-hud/"
+            done
+        fi
+        # Note: marketplace plugins reinstall from git — only the lists above
+        # (installed_plugins.json, known_marketplaces.json) are needed to restore
+
+        info "claude: settings, plugins, marketplaces"
+    fi
+
+    # --- Codex ---
+    if [ -d "$HOME/.codex" ]; then
+        dest="$BACKUP_DIR/codex"
+        rm -rf "$dest"
+        mkdir -p "$dest"
+
+        # Config files
+        for f in config.toml AGENTS.md version.json installation_id; do
+            [ -f "$HOME/.codex/$f" ] && cp "$HOME/.codex/$f" "$dest/"
+        done
+        # local.config.toml may have local model provider URLs (not secrets per se)
+        [ -f "$HOME/.codex/local.config.toml" ] && cp "$HOME/.codex/local.config.toml" "$dest/"
+
+        # Rules
+        if [ -d "$HOME/.codex/rules" ]; then
+            cp -r "$HOME/.codex/rules" "$dest/rules"
+        fi
+
+        # Skills (non-.system only — .system are built-in and auto-generated)
+        if [ -d "$HOME/.codex/skills" ]; then
+            mkdir -p "$dest/skills"
+            find "$HOME/.codex/skills" -maxdepth 3 -type f -name '*.md' \
+                ! -path '*/.system/*' -print0 2>/dev/null | \
+            while IFS= read -r -d '' file; do
+                rel="${file#$HOME/.codex/skills/}"
+                mkdir -p "$dest/skills/$(dirname "$rel")"
+                cp "$file" "$dest/skills/$rel"
+            done
+        fi
+
+        # Plugins list
+        if [ -d "$HOME/.codex/plugins" ]; then
+            mkdir -p "$dest/plugins"
+            find "$HOME/.codex/plugins" -maxdepth 2 -type f -name '*.json' -print0 2>/dev/null | \
+            while IFS= read -r -d '' file; do
+                cp "$file" "$dest/plugins/"
+            done
+        fi
+
+        # Memories dir (user-created)
+        if [ -d "$HOME/.codex/memories" ]; then
+            cp -r "$HOME/.codex/memories" "$dest/memories"
+        fi
+
+        info "codex: config, rules, skills, plugins, memories"
+    fi
+
+    # --- Cursor ---
+    if [ -d "$HOME/.cursor" ]; then
+        dest="$BACKUP_DIR/cursor"
+        rm -rf "$dest"
+        mkdir -p "$dest"
+
+        # MCP config
+        [ -f "$HOME/.cursor/mcp.json" ] && cp "$HOME/.cursor/mcp.json" "$dest/"
+
+        # Skills
+        if [ -d "$HOME/.cursor/skills-cursor" ]; then
+            cp -r "$HOME/.cursor/skills-cursor" "$dest/skills-cursor"
+        fi
+
+        # Plans
+        if [ -d "$HOME/.cursor/plans" ]; then
+            cp -r "$HOME/.cursor/plans" "$dest/plans"
+        fi
+
+        info "cursor: mcp, skills, plans"
+    fi
+
+    info "done. saved to $BACKUP_DIR"
+    ;;
+
+  restore)
+    [ -d "$BACKUP_DIR" ] || die "no backup found at $BACKUP_DIR — run 'agent-backup save' first"
+    info "restoring agent configs from $BACKUP_DIR"
+
+    if [ -d "$BACKUP_DIR/claude" ]; then
+        info "restoring claude settings..."
+        for f in settings.json settings.local.json statusline.sh; do
+            [ -f "$BACKUP_DIR/claude/$f" ] && cp "$BACKUP_DIR/claude/$f" "$HOME/.claude/"
+        done
+        if [ -d "$BACKUP_DIR/claude/plugins" ]; then
+            cp -r "$BACKUP_DIR/claude/plugins"/*.json "$HOME/.claude/plugins/" 2>/dev/null || true
+        fi
+    fi
+
+    if [ -d "$BACKUP_DIR/codex" ]; then
+        info "restoring codex config..."
+        mkdir -p "$HOME/.codex"
+        for f in config.toml local.config.toml AGENTS.md; do
+            [ -f "$BACKUP_DIR/codex/$f" ] && cp "$BACKUP_DIR/codex/$f" "$HOME/.codex/"
+        done
+        [ -d "$BACKUP_DIR/codex/rules" ] && cp -r "$BACKUP_DIR/codex/rules" "$HOME/.codex/"
+        [ -d "$BACKUP_DIR/codex/memories" ] && cp -r "$BACKUP_DIR/codex/memories" "$HOME/.codex/"
+    fi
+
+    if [ -d "$BACKUP_DIR/cursor" ]; then
+        info "restoring cursor config..."
+        mkdir -p "$HOME/.cursor"
+        [ -f "$BACKUP_DIR/cursor/mcp.json" ] && cp "$BACKUP_DIR/cursor/mcp.json" "$HOME/.cursor/"
+        [ -d "$BACKUP_DIR/cursor/skills-cursor" ] && cp -r "$BACKUP_DIR/cursor/skills-cursor" "$HOME/.cursor/"
+    fi
+
+    info "done. restart agents to pick up changes."
+    ;;
+
+  list)
+    if [ -d "$BACKUP_DIR" ]; then
+        find "$BACKUP_DIR" -type f | sed "s|$BACKUP_DIR/||" | sort
+    else
+        die "no backup found — run 'agent-backup save' first"
+    fi
+    ;;
+
+  *)
+    echo "usage: agent-backup {save|restore|list}"
+    exit 1
+    ;;
+esac

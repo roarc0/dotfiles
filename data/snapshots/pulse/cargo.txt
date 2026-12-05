@@ -1,0 +1,16 @@
+alacritty
+bandwhich
+cargo-modules
+cargo-wgsl
+du-dust
+eza
+fd-find
+mdbook
+mdbook-pdf
+procs
+ripgrep
+sccache
+tokei
+wl-screenrec
+ytop
+zoxide

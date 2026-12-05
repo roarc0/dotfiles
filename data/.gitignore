@@ -1,0 +1,5 @@
+# Track everything in data/ by default
+# Add specific exclusions as needed
+*.sqlite*
+*.log
+node_modules/
