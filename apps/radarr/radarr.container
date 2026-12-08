@@ -1,0 +1,17 @@
+[Unit]
+Description=Radarr movie manager
+
+[Container]
+Image=lscr.io/linuxserver/radarr:latest
+ContainerName=radarr
+AutoUpdate=registry
+Environment=PUID=1000
+Environment=PGID=1000
+PublishPort=7878:7878
+Volume=%h/env/apps/radarr/config:/config
+Volume=%h/downloads/torrents:/downloads
+Volume=/mnt/data/media:/media
+Network=media.network
+
+[Install]
+WantedBy=default.target

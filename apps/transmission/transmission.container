@@ -11,8 +11,10 @@ Environment=UMASK=000
 PublishPort=9091:9091
 PublishPort=51413:51413
 PublishPort=51413:51413/udp
+EnvironmentFile=%h/env/apps/transmission/.env
 Volume=%h/env/apps/transmission/config:/config
 Volume=%h/downloads/torrents:/downloads
+Network=media.network
 
 [Install]
 WantedBy=default.target

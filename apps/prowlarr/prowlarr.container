@@ -1,0 +1,15 @@
+[Unit]
+Description=Prowlarr indexer manager
+
+[Container]
+Image=lscr.io/linuxserver/prowlarr:latest
+ContainerName=prowlarr
+AutoUpdate=registry
+Environment=PUID=1000
+Environment=PGID=1000
+PublishPort=9696:9696
+Volume=%h/env/apps/prowlarr/config:/config
+Network=media.network
+
+[Install]
+WantedBy=default.target

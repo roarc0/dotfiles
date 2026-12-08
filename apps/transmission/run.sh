@@ -2,6 +2,7 @@
 set -e
 
 APP_DIR="$(cd "$(dirname "$0")" && pwd)"
+. "$APP_DIR/../lib.sh"
 NAME=transmission
 IMAGE=lscr.io/linuxserver/transmission:latest
 QUADLET_DIR="$HOME/.config/containers/systemd"
@@ -21,6 +22,12 @@ link_quadlet() {
 
 case "$1" in
     install)
+        # first install (no settings.json yet): ask for the web password, store USER/PASS in gitignored .env.
+        # The linuxserver image re-applies them on every start (and turns auth OFF if they're missing).
+        if [ ! -f "$APP_DIR/config/settings.json" ] && [ ! -f "$APP_DIR/.env" ]; then
+            pass=$(ask_secret "$NAME password for admin")
+            (umask 077; printf 'USER=admin\nPASS=%s\n' "$pass" > "$APP_DIR/.env")   # keys as in .env.example
+        fi
         setup
         podman pull "$IMAGE"
         link_quadlet
