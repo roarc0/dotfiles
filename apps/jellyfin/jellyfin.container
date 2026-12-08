@@ -1,0 +1,17 @@
+[Unit]
+Description=Jellyfin media server
+
+[Container]
+Image=lscr.io/linuxserver/jellyfin:latest
+ContainerName=jellyfin
+AutoUpdate=registry
+Environment=PUID=1000
+Environment=PGID=1000
+PublishPort=8096:8096
+Volume=%h/env/apps/jellyfin/config:/config
+Volume=%h/downloads/torrents:/data/torrents:ro
+Volume=%h/media:/data/media:ro
+AddDevice=/dev/dri/renderD128
+
+[Install]
+WantedBy=default.target

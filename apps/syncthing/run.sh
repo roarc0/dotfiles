@@ -2,6 +2,7 @@
 set -e
 
 APP_DIR="$(cd "$(dirname "$0")" && pwd)"
+. "$APP_DIR/../lib.sh"
 NAME=syncthing
 IMAGE=docker.io/syncthing/syncthing:latest
 QUADLET_DIR="$HOME/.config/containers/systemd"
@@ -14,8 +15,15 @@ link_quadlet() {
 
 case "$1" in
     install)
+        # first install (no data yet): ask for the GUI password, generate config with it before first start
+        first=; [ -d "$APP_DIR/data" ] || first=1
+        [ -z "$first" ] || pass=$(ask_secret "$NAME GUI password for admin")
         mkdir -p "$APP_DIR/data"
         podman pull "$IMAGE"
+        if [ -n "$first" ]; then   # syncthing bcrypts it; password via stdin so it never shows in ps
+            printf '%s' "$pass" | podman run --rm -i --userns=keep-id -v "$APP_DIR/data:/var/syncthing" "$IMAGE" \
+                generate --home=/var/syncthing/config --gui-user=admin --gui-password=-
+        fi
         link_quadlet
         systemctl --user start $NAME
         ;;

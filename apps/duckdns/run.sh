@@ -2,6 +2,7 @@
 set -e
 
 APP_DIR="$(cd "$(dirname "$0")" && pwd)"
+. "$APP_DIR/../lib.sh"
 NAME=duckdns
 IMAGE=lscr.io/linuxserver/duckdns:latest
 QUADLET_DIR="$HOME/.config/containers/systemd"
@@ -14,9 +15,10 @@ link_quadlet() {
 
 case "$1" in
     install)
-        if [ -z "$DUCKDNS_TOKEN" ]; then
-            echo "Set DUCKDNS_TOKEN env var first"
-            exit 1
+        # first install (no .env yet): take DUCKDNS_TOKEN or ask, store it in gitignored .env
+        if [ ! -f "$APP_DIR/.env" ]; then
+            tok="${DUCKDNS_TOKEN:-$(ask_secret "duckdns token")}"
+            (umask 077; printf 'TOKEN=%s\n' "$tok" > "$APP_DIR/.env")   # keys as in .env.example
         fi
         podman pull "$IMAGE"
         link_quadlet

@@ -8,6 +8,7 @@ AutoUpdate=registry
 PublishPort=9443:9443
 SecurityLabelDisable=true
 PodmanArgs=--privileged
+Volume=%h/env/apps/portainer/data:/data
 Volume=/run/podman/podman.sock:/var/run/docker.sock:Z
 
 [Install]

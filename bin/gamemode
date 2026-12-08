@@ -1,144 +1,314 @@
 #!/usr/bin/env bash
-# Minimal gamemode helper: apply performance or schedutil governors + show status.
-# Usage:
-#   gamemode on      # performance governor + turbo + performance power profile
-#   gamemode off     # schedutil governor + balanced power profile
-#   gamemode status  # detect current related settings
-#   gamemode help    # show usage
+# gamemode — performance toggle for gaming on Linux
+# Usage: gamemode on|off|status|help
 
 set -euo pipefail
 
-ERR() { printf "[gamemode][error] %s\n" "$*" >&2; }
-LOG() { printf "[gamemode] %s\n" "$*"; }
+# ── theme ──────────────────────────────────────────────────────────
+C_RST=$'\e[0m'  C_DIM=$'\e[2m'  C_BOLD=$'\e[1m'
+C_GRN=$'\e[32m' C_RED=$'\e[31m' C_YLW=$'\e[33m' C_CYN=$'\e[36m' C_MAG=$'\e[35m'
 
-need_root_cmd() { if [[ $EUID -ne 0 ]]; then sudo "$@"; else "$@"; fi; }
+ICON_ON="●"  ICON_OFF="○"  ICON_SKIP="‒"  ICON_ERR="✕"
 
-ensure_cpupower() { command -v cpupower &>/dev/null || { ERR "cpupower not found"; exit 1; }; }
+_hdr()  { printf "\n%s%s %-24s%s\n" "$C_BOLD" "$C_CYN" "$1" "$C_RST"; }
+_set()  { printf "  %s%s%s %-28s %s%s%s\n" "$C_GRN" "$ICON_ON"  "$C_RST" "$1" "$C_DIM" "$2" "$C_RST"; }
+_unset(){ printf "  %s%s%s %-28s %s%s%s\n" "$C_YLW" "$ICON_OFF" "$C_RST" "$1" "$C_DIM" "$2" "$C_RST"; }
+_skip() { printf "  %s%s%s %-28s %s%s%s\n" "$C_DIM" "$ICON_SKIP" "$C_RST" "$1" "$C_DIM" "$2" "$C_RST"; }
+_err()  { printf "  %s%s%s %-28s %s%s%s\n" "$C_RED" "$ICON_ERR" "$C_RST" "$1" "$C_DIM" "$2" "$C_RST"; }
+_bar()  { printf "%s%s%s\n" "$C_DIM" "$(printf '%.0s─' {1..50})" "$C_RST"; }
 
-set_governor_all() {
+need_root() { if [[ $EUID -ne 0 ]]; then sudo "$@"; else "$@"; fi; }
+
+# ── CPU ────────────────────────────────────────────────────────────
+set_governor() {
   local gov=$1
-  LOG "Setting governor -> $gov"
-
-  need_root_cmd cpupower frequency-set -g "$gov" >/dev/null 2>&1 || {
-    for cpu_dir in /sys/devices/system/cpu/cpu[0-9]*; do
-      local path="$cpu_dir/cpufreq/scaling_governor"
-      [[ -w $path ]] || continue
-      need_root_cmd bash -c "echo $gov > $path" || true
-    done
-  }
+  if command -v cpupower &>/dev/null; then
+    need_root cpupower frequency-set -g "$gov" &>/dev/null && { _set "cpu governor" "$gov"; return; }
+  fi
+  # fallback: direct sysfs
+  for f in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_governor; do
+    [[ -w $f ]] || continue
+    need_root bash -c "echo $gov > $f" 2>/dev/null || true
+  done
+  _set "cpu governor" "$gov (sysfs fallback)"
 }
 
-do_on() {
-  ensure_cpupower
-
-  set_governor_all performance
-
-  if [[ -w /sys/devices/system/cpu/intel_pstate/no_turbo ]]; then
-    LOG "Enabling turbo"
-    need_root_cmd bash -c 'echo 0 > /sys/devices/system/cpu/intel_pstate/no_turbo'
+set_turbo() {
+  local val=$1 label=$2
+  local f=/sys/devices/system/cpu/intel_pstate/no_turbo
+  if [[ -e $f ]]; then
+    need_root bash -c "echo $val > $f" 2>/dev/null && _set "turbo boost" "$label" || _err "turbo boost" "write failed"
+  else
+    _skip "turbo boost" "no intel_pstate"
   fi
+}
 
-  # EPP: tell pstate driver to favour raw performance
-  for epp in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/energy_performance_preference; do
-    [[ -w $epp ]] || continue
-    need_root_cmd bash -c "echo performance > $epp" || true
+set_epp() {
+  local val=$1 count=0
+  for f in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/energy_performance_preference; do
+    [[ -w $f ]] || continue
+    need_root bash -c "echo $val > $f" 2>/dev/null && ((count++)) || true
   done
+  ((count)) && _set "energy perf preference" "$val (${count} cpus)" || _skip "energy perf preference" "not available"
+}
 
-  # ntsync: faster NT sync primitives for Proton/Wine
-  local ntsync_conf=/etc/modules-load.d/ntsync.conf
-  if [[ ! -f $ntsync_conf ]]; then
-    LOG "Persisting ntsync -> $ntsync_conf"
-    need_root_cmd bash -c "echo ntsync > $ntsync_conf" || ERR "could not write $ntsync_conf"
+# ── GPU (AMD amdgpu) ──────────────────────────────────────────────
+set_gpu_profile() {
+  local level=$1 profile=$2 label=$3
+  local dev=/sys/class/drm/card0/device
+  if [[ -e $dev/power_dpm_force_performance_level ]]; then
+    need_root bash -c "echo $level > $dev/power_dpm_force_performance_level" 2>/dev/null \
+      && _set "gpu perf level" "$level" || _err "gpu perf level" "write failed"
+    if [[ -e $dev/pp_power_profile_mode ]]; then
+      need_root bash -c "echo $profile > $dev/pp_power_profile_mode" 2>/dev/null \
+        && _set "gpu power profile" "$label" || _err "gpu power profile" "write failed"
+    fi
+  else
+    _skip "gpu power profile" "no amdgpu sysfs"
   fi
+}
 
-  local ntsync_profile=/etc/profile.d/ntsync.sh
-  if ! grep -qr 'PROTON_USE_NTSYNC' /etc/profile /etc/profile.d/ /etc/environment 2>/dev/null; then
-    LOG "Persisting PROTON_USE_NTSYNC -> $ntsync_profile"
-    need_root_cmd bash -c "echo 'export PROTON_USE_NTSYNC=1' > $ntsync_profile" || ERR "could not write $ntsync_profile"
+# ── I/O scheduler ─────────────────────────────────────────────────
+set_io_scheduler() {
+  local sched=$1 count=0
+  for q in /sys/block/*/queue/scheduler; do
+    local dev=${q#/sys/block/}; dev=${dev%%/*}
+    # only touch rotational disks — NVMe already on 'none'
+    local rota=/sys/block/$dev/queue/rotational
+    [[ -r $rota ]] && [[ $(<"$rota") == "1" ]] || continue
+    need_root bash -c "echo $sched > $q" 2>/dev/null && ((count++)) || true
+  done
+  ((count)) && _set "i/o scheduler (HDD)" "$sched (${count} disks)" || _skip "i/o scheduler (HDD)" "no rotational disks"
+}
+
+# ── kernel tunables ───────────────────────────────────────────────
+set_sysctl() {
+  local key=$1 val=$2 label=$3
+  local current
+  current=$(sysctl -n "$key" 2>/dev/null) || { _skip "$label" "sysctl not available"; return; }
+  if [[ "$current" != "$val" ]]; then
+    need_root sysctl -qw "$key=$val" 2>/dev/null \
+      && _set "$label" "$val (was $current)" || _err "$label" "write failed"
+  else
+    _set "$label" "$val (already)"
   fi
-  if [[ ! -e /dev/ntsync ]]; then
-    LOG "Loading ntsync module"
-    need_root_cmd modprobe ntsync || ERR "modprobe ntsync failed — skipping"
+}
+
+set_thp() {
+  local val=$1
+  local f=/sys/kernel/mm/transparent_hugepage/enabled
+  if [[ -e $f ]]; then
+    local current; current=$(sed 's/.*\[\(.*\)\].*/\1/' "$f")
+    if [[ "$current" != "$val" ]]; then
+      need_root bash -c "echo $val > $f" 2>/dev/null \
+        && _set "transparent hugepages" "$val (was $current)" || _err "transparent hugepages" "write failed"
+    else
+      _set "transparent hugepages" "$val (already)"
+    fi
+  else
+    _skip "transparent hugepages" "not available"
   fi
+}
 
-  # if command -v powerprofilesctl &>/dev/null; then
-  #   LOG "powerprofilesctl performance"
-  #   powerprofilesctl set performance || true
-  # fi
+# ── ntsync (Proton/Wine) ─────────────────────────────────────────
+# Persistence (autoload + env var) handled by syscheck --fix
+# Gamemode just ensures the module is loaded for this session
+check_ntsync() {
+  if [[ -e /dev/ntsync ]]; then
+    _set "ntsync device" "present"
+  else
+    need_root modprobe ntsync 2>/dev/null \
+      && _set "ntsync module" "loaded" || _err "ntsync module" "modprobe failed — run syscheck --fix"
+  fi
+  if [[ "${PROTON_USE_NTSYNC:-}" == "1" ]]; then
+    _set "PROTON_USE_NTSYNC" "1"
+  else
+    _err "PROTON_USE_NTSYNC" "not set — run syscheck --fix"
+  fi
+}
 
-  LOG "Applied performance settings"
+# ── compositing ───────────────────────────────────────────────────
+set_compositing() {
+  local mode=$1  # on or off
+  if [[ "$XDG_CURRENT_DESKTOP" == *GNOME* ]] 2>/dev/null; then
+    if [[ $mode == "off" ]]; then
+      # disable gnome animations to reduce compositor overhead
+      dconf write /org/gnome/desktop/interface/enable-animations false 2>/dev/null \
+        && _set "gnome animations" "disabled" || _skip "gnome animations" "dconf failed"
+    else
+      dconf write /org/gnome/desktop/interface/enable-animations true 2>/dev/null \
+        && _unset "gnome animations" "re-enabled" || _skip "gnome animations" "dconf failed"
+    fi
+  else
+    _skip "compositing tweaks" "not GNOME"
+  fi
+}
+
+# ── actions ───────────────────────────────────────────────────────
+do_on() {
+  printf "\n%s%s ⚡ GAMEMODE ON %s\n" "$C_BOLD" "$C_GRN" "$C_RST"
+  _bar
+
+  _hdr "CPU"
+  set_governor performance
+  set_turbo 0 "enabled"
+  set_epp performance
+
+  _hdr "GPU"
+  set_gpu_profile auto 1 "3D_FULL_SCREEN"
+
+  _hdr "I/O"
+  set_io_scheduler mq-deadline
+
+  _hdr "KERNEL"
+  set_sysctl vm.compaction_proactiveness 0 "compaction proactiveness"
+  set_sysctl kernel.split_lock_mitigate 0 "split-lock mitigation"
+  set_thp madvise
+
+  _hdr "WINE / PROTON"
+  check_ntsync
+
+  _hdr "DESKTOP"
+  set_compositing off
+
+  _bar
+  printf "\n%s%s  ready to game%s\n\n" "$C_BOLD" "$C_GRN" "$C_RST"
 }
 
 do_off() {
-  ensure_cpupower
-  set_governor_all schedutil || true
+  printf "\n%s%s 🌙 GAMEMODE OFF %s\n" "$C_BOLD" "$C_YLW" "$C_RST"
+  _bar
 
-  for epp in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/energy_performance_preference; do
-    [[ -w $epp ]] || continue
-    need_root_cmd bash -c "echo balance_performance > $epp" || true
-  done
-  # if command -v powerprofilesctl &>/dev/null; then
-  #   LOG "powerprofilesctl balanced"
-  #   powerprofilesctl set balanced || true
-  # fi
-  LOG "Applied schedutil/balanced settings"
+  _hdr "CPU"
+  set_governor schedutil
+  set_turbo 1 "disabled"
+  set_epp balance_performance
+
+  _hdr "GPU"
+  set_gpu_profile auto 0 "BOOTUP_DEFAULT"
+
+  _hdr "I/O"
+  set_io_scheduler bfq
+
+  _hdr "KERNEL"
+  set_sysctl vm.compaction_proactiveness 20 "compaction proactiveness"
+  set_sysctl kernel.split_lock_mitigate 0 "split-lock mitigation"
+  set_thp madvise
+
+  _hdr "DESKTOP"
+  set_compositing on
+
+  _bar
+  printf "\n%s%s  back to normal%s\n\n" "$C_BOLD" "$C_YLW" "$C_RST"
 }
 
-status() {
-  printf "=== gamemode status ===\n"
-  # Governors
+# ── status ────────────────────────────────────────────────────────
+_stat() {
+  local label=$1 val=$2 good=$3
+  local icon color
+  if [[ "$val" == "$good" ]]; then icon=$ICON_ON color=$C_GRN; else icon=$ICON_OFF color=$C_YLW; fi
+  printf "  %s%s%s %-28s %s%s%s\n" "$color" "$icon" "$C_RST" "$label" "$C_DIM" "$val" "$C_RST"
+}
+
+do_status() {
+  printf "\n%s%s 📊 GAMEMODE STATUS %s\n" "$C_BOLD" "$C_MAG" "$C_RST"
+  _bar
+
+  # governor
+  _hdr "CPU"
   local govs=()
-  for gfile in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_governor; do
-    [[ -r $gfile ]] || continue
-    govs+=("$(<"$gfile")")
+  for f in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_governor; do
+    [[ -r $f ]] && govs+=("$(<"$f")")
   done
-  if ((${#govs[@]})); then
-    # unique list
-    local uniq
-    uniq=$(printf '%s\n' "${govs[@]}" | sort -u | tr '\n' ' ')
-    printf "governors: %s\n" "$uniq"
-  else
-    printf "governors: (unavailable)\n"
-  fi
+  local gov_uniq; gov_uniq=$(printf '%s\n' "${govs[@]}" | sort -u | tr '\n' ' ')
+  _stat "governor" "${gov_uniq% }" "performance"
 
-  # Turbo
+  # turbo
   if [[ -r /sys/devices/system/cpu/intel_pstate/no_turbo ]]; then
-    local nt
-    nt=$(< /sys/devices/system/cpu/intel_pstate/no_turbo)
-    if [[ $nt == 0 ]]; then printf "turbo: enabled\n"; else printf "turbo: disabled\n"; fi
+    local nt; nt=$(</sys/devices/system/cpu/intel_pstate/no_turbo)
+    _stat "turbo boost" "$( (( nt == 0 )) && echo enabled || echo disabled )" "enabled"
   fi
 
-  # EPP (Energy Performance Preference) if present (Intel/AMD pstate)
+  # epp
   local epps=()
-  for epp in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/energy_performance_preference; do
-    [[ -r $epp ]] || continue
-    epps+=("$(<"$epp")")
+  for f in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/energy_performance_preference; do
+    [[ -r $f ]] && epps+=("$(<"$f")")
   done
   if ((${#epps[@]})); then
-    local eppuniq
-    eppuniq=$(printf '%s\n' "${epps[@]}" | sort -u | tr '\n' ' ')
-    printf "EPP: %s\n" "$eppuniq"
+    local epp_uniq; epp_uniq=$(printf '%s\n' "${epps[@]}" | sort -u | tr '\n' ' ')
+    _stat "energy perf preference" "${epp_uniq% }" "performance"
   fi
 
-  # power profile
-  # if command -v powerprofilesctl &>/dev/null; then
-  #   local prof
-  #   prof=$(powerprofilesctl get 2>/dev/null || true)
-  #   [[ -n $prof ]] && printf "power profile: %s\n" "$prof"
-  # fi
-
-  # cpupower summary (short)
+  # freq
   if command -v cpupower &>/dev/null; then
-    cpupower frequency-info 2>/dev/null | grep -E "current CPU frequency:|boost state" || true
+    local freq; freq=$(cpupower frequency-info 2>/dev/null | grep -oP 'current CPU frequency: \K.*' || true)
+    [[ -n $freq ]] && _stat "current frequency" "$freq" ""
   fi
+
+  # gpu
+  _hdr "GPU"
+  local dev=/sys/class/drm/card0/device
+  if [[ -r $dev/power_dpm_force_performance_level ]]; then
+    _stat "perf level" "$(<"$dev/power_dpm_force_performance_level")" "auto"
+    if [[ -r $dev/pp_power_profile_mode ]]; then
+      local active; active=$(grep '\*' "$dev/pp_power_profile_mode" | head -1 | sed 's/^[[:space:]]*[0-9]*[[:space:]]*//;s/\*.*//;s/[[:space:]]*$//')
+      _stat "power profile" "${active:-unknown}" "3D_FULL_SCREEN"
+    fi
+  fi
+
+  # i/o
+  _hdr "I/O"
+  for q in /sys/block/*/queue/scheduler; do
+    local bdev=${q#/sys/block/}; bdev=${bdev%%/*}
+    local rota=/sys/block/$bdev/queue/rotational
+    local is_rota=0; [[ -r $rota ]] && is_rota=$(<"$rota")
+    local active_sched; active_sched=$(sed 's/.*\[\(.*\)\].*/\1/' "$q")
+    local type=$( ((is_rota)) && echo "HDD" || echo "SSD" )
+    _stat "$bdev ($type)" "$active_sched" ""
+  done
+
+  # kernel
+  _hdr "KERNEL"
+  local comp; comp=$(sysctl -n vm.compaction_proactiveness 2>/dev/null || echo "?")
+  _stat "compaction proactiveness" "$comp" "0"
+  local split; split=$(sysctl -n kernel.split_lock_mitigate 2>/dev/null || echo "?")
+  _stat "split-lock mitigation" "$( (( split == 0 )) && echo off || echo on )" "off"
+  if [[ -r /sys/kernel/mm/transparent_hugepage/enabled ]]; then
+    local thp; thp=$(sed 's/.*\[\(.*\)\].*/\1/' /sys/kernel/mm/transparent_hugepage/enabled)
+    _stat "transparent hugepages" "$thp" "madvise"
+  fi
+
+  # ntsync
+  _hdr "WINE / PROTON"
+  _stat "ntsync device" "$( [[ -e /dev/ntsync ]] && echo present || echo missing )" "present"
+  _stat "PROTON_USE_NTSYNC" "${PROTON_USE_NTSYNC:-unset}" "1"
+
+  # compositing
+  _hdr "DESKTOP"
+  if [[ "${XDG_CURRENT_DESKTOP:-}" == *GNOME* ]]; then
+    local anim; anim=$(dconf read /org/gnome/desktop/interface/enable-animations 2>/dev/null || echo "?")
+    _stat "gnome animations" "$anim" "false"
+  else
+    _skip "compositing" "not GNOME"
+  fi
+
+  _bar
+  printf "\n"
 }
 
-usage() { echo "Usage: gamemode <on|off|status|help>"; }
+# ── main ──────────────────────────────────────────────────────────
+usage() {
+  printf "\n%s%sUsage:%s gamemode %s<on|off|status>%s\n\n" "$C_BOLD" "$C_CYN" "$C_RST" "$C_DIM" "$C_RST"
+  printf "  %son%s      ⚡ performance governor, turbo, GPU 3D profile, kernel tweaks\n" "$C_GRN" "$C_RST"
+  printf "  %soff%s     🌙 schedutil governor, balanced settings\n" "$C_YLW" "$C_RST"
+  printf "  %sstatus%s  📊 show current state of all tunables\n\n" "$C_MAG" "$C_RST"
+}
 
 case ${1:-} in
-  on) do_on ;;
-  off) do_off ;;
-  status) status ;;
-  help|-h|--help|"") usage ;;
-  *) ERR "Unknown command: $1"; usage; exit 1 ;;
+  on)     do_on ;;
+  off)    do_off ;;
+  status) do_status ;;
+  help|-h|--help) usage ;;
+  "")     usage ;;
+  *)      printf "%s%s unknown: %s%s\n" "$C_RED" "$ICON_ERR" "$1" "$C_RST"; usage; exit 1 ;;
 esac

@@ -6,7 +6,7 @@ Image=lscr.io/linuxserver/duckdns:latest
 ContainerName=duckdns
 AutoUpdate=registry
 Environment=SUBDOMAINS=roarc
-Environment=TOKEN=${DUCKDNS_TOKEN}
+EnvironmentFile=%h/env/apps/duckdns/.env
 
 [Install]
 WantedBy=default.target

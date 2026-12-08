@@ -657,6 +657,41 @@ check_perf() {
     # Scheduler tuning
     check_sysctl kernel.sched_migration_cost_ns 5000000 "Scheduler migration cost (reduce CPU migrations)"
 
+    # Split-lock mitigation (old games trigger split-lock detection, kernel throttles them)
+    check_sysctl kernel.split_lock_mitigate 0 "Split-lock mitigation off (avoids throttling old games)"
+
+    # ntsync: faster NT sync primitives for Proton/Wine — zero overhead when idle
+    if [[ -e /dev/ntsync ]]; then
+        ok "ntsync: module loaded (/dev/ntsync present)"
+    else
+        info "ntsync: module not loaded (improves Proton/Wine performance)"
+        if $FIX && need_root; then
+            modprobe ntsync 2>/dev/null && ok "ntsync: loaded" || warn "ntsync: modprobe failed"
+        fi
+    fi
+    local ntsync_conf=/etc/modules-load.d/ntsync.conf
+    if [[ -f "$ntsync_conf" ]]; then
+        ok "ntsync: autoload configured ($ntsync_conf)"
+    else
+        warn "ntsync: no autoload at boot ($ntsync_conf missing)"
+        if $FIX && need_root; then
+            echo ntsync > "$ntsync_conf" && ok "ntsync: autoload persisted" || warn "ntsync: write failed"
+        else
+            $FIX || fix_msg
+        fi
+    fi
+    if grep -qr 'PROTON_USE_NTSYNC' /etc/profile /etc/profile.d/ /etc/environment 2>/dev/null; then
+        ok "PROTON_USE_NTSYNC=1 set in profile"
+    else
+        warn "PROTON_USE_NTSYNC not set (Proton won't use ntsync without it)"
+        if $FIX && need_root; then
+            echo 'export PROTON_USE_NTSYNC=1' > /etc/profile.d/ntsync.sh \
+                && ok "PROTON_USE_NTSYNC=1 persisted" || warn "ntsync profile write failed"
+        else
+            $FIX || fix_msg
+        fi
+    fi
+
     # Kernel preemption
     local preempt
     preempt=$(uname -v 2>/dev/null || true)
