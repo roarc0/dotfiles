@@ -1,0 +1,268 @@
+
+	(* List of known servers *)
+ known_servers = [
+  {     server_network = Donkey
+     server_age = 0
+     server_addr = ("212.83.184.152", 7111)
+     server_name = PeerBooter
+};
+  {     server_network = Donkey
+     server_age = 0
+     server_addr = ("62.210.28.77", 7111)
+     server_name = "PEERATES.NET"
+};
+  {     server_network = Donkey
+     server_age = 743755096
+     server_addr = ("176.125.231.98", 18357)
+     server_name = "Akteon Server No2"
+};
+  {     server_network = Donkey
+     server_age = 743751355
+     server_addr = ("185.25.48.89", 18357)
+     server_name = "Akteon Server"
+};
+  {     server_network = Donkey
+     server_age = 743754324
+     server_addr = ("213.252.245.239", 33333)
+     server_name = "Astra-5"
+};
+  {     server_network = Donkey
+     server_age = 772999854
+     server_addr = ("176.123.5.89", 4725)
+     server_name = "eMule Sunrise"
+};
+  {     server_network = Donkey
+     server_age = 772999854
+     server_addr = ("45.82.80.155", 5687)
+     server_name = "eMule Security"
+};
+  {     server_network = Donkey
+     server_age = 773007219
+     server_addr = ("145.239.2.134", 4661)
+     server_name = "GrupoTS Server"
+};
+  {     server_network = Donkey
+     server_age = 768676940
+     server_addr = ("91.208.162.55", 4232)
+     server_name = "!! Sharing-Devils No.3 !!"
+};
+  {     server_network = Donkey
+     server_age = 772999873
+     server_addr = ("91.208.162.87", 4232)
+     server_name = "!! Sharing-Devils No.4 !!"
+};
+  {     server_network = Donkey
+     server_age = 0
+     server_addr = ("91.208.184.143", 4232)
+     server_name = "!! Sharing-Devils No.1 !!"
+};
+  {     server_network = Donkey
+     server_age = 743757784
+     server_addr = ("45.9.249.207", 43333)
+     server_name = "Astra-1"
+};
+  {     server_network = Donkey
+     server_age = 743751110
+     server_addr = ("37.143.128.252", 47111)
+     server_name = "Holy Donkey 1"
+};
+  {     server_network = Donkey
+     server_age = 743756257
+     server_addr = ("185.237.185.226", 31031)
+     server_name = Gaal
+};
+  {     server_network = Donkey
+     server_age = 743753994
+     server_addr = ("91.148.135.253", 18357)
+     server_name = "Akteon Server No3"
+};
+  {     server_network = Donkey
+     server_age = 743757789
+     server_addr = ("91.148.135.252", 47111)
+     server_name = "Holy Donkey 3"
+};
+  {     server_network = Donkey
+     server_age = 743759652
+     server_addr = ("147.78.0.252", 18357)
+     server_name = "Akteon Server No8"
+};
+  {     server_network = Donkey
+     server_age = 743758921
+     server_addr = ("109.104.154.246", 43333)
+     server_name = "Astra-2"
+};
+  {     server_network = Donkey
+     server_age = 743754049
+     server_addr = ("103.97.203.251", 42011)
+     server_name = "Pentium Pilat 2022"
+};
+  {     server_network = Donkey
+     server_age = 743750624
+     server_addr = ("185.186.77.252", 47111)
+     server_name = "Holy Donkey 2"
+};
+  {     server_network = Donkey
+     server_age = 743757644
+     server_addr = ("193.233.161.233", 58612)
+     server_name = "aMule p2pServer"
+};
+  {     server_network = Donkey
+     server_age = 743745782
+     server_addr = ("91.148.135.254", 9197)
+     server_name = "eDonkey Server 1"
+};
+  {     server_network = Donkey
+     server_age = 743750068
+     server_addr = ("185.123.101.79", 42830)
+     server_name = "Don Pedro"
+};
+  {     server_network = Donkey
+     server_age = 743754289
+     server_addr = ("223.165.4.251", 42011)
+     server_name = "Pentium Pilat 2023"
+};
+  {     server_network = Donkey
+     server_age = 743757990
+     server_addr = ("31.40.212.254", 9197)
+     server_name = "eDonkey Server 2"
+};
+  {     server_network = Donkey
+     server_age = 743759207
+     server_addr = ("145.14.131.254", 43333)
+     server_name = "Astra-4 "
+};
+  {     server_network = Donkey
+     server_age = 743751200
+     server_addr = ("103.75.116.41", 48617)
+     server_name = "eMule Angel"
+};
+  {     server_network = Donkey
+     server_age = 743750248
+     server_addr = ("147.78.2.254", 9197)
+     server_name = "eDonkey Server 3"
+};
+  {     server_network = Donkey
+     server_age = 743756483
+     server_addr = ("185.255.123.22", 37980)
+     server_name = "Freedom for Donkeys"
+};
+  {     server_network = Donkey
+     server_age = 772999868
+     server_addr = ("37.15.61.236", 4232)
+     server_name = "Mazinga Server"
+};
+  {     server_network = Donkey
+     server_age = 776872602
+     server_addr = ("176.123.2.239", 4232)
+     server_name = "!! Sharing-Devils No.1 !!"
+};
+  {     server_network = Donkey
+     server_age = 776872595
+     server_addr = ("85.121.5.137", 4232)
+     server_name = "!! Sharing-Devils No.2 !!"
+};
+  {     server_network = Donkey
+     server_age = 0
+     server_addr = ("183.136.232.234", 4244)
+     server_name = WEB
+};
+  {     server_network = Donkey
+     server_age = 0
+     server_addr = ("80.208.228.241", 8369)
+     server_name = "eMule Security"
+};
+  {     server_network = Donkey
+     server_age = 0
+     server_addr = ("47.37.145.12", 28288)
+     server_name = "new server"
+};
+  {     server_network = Donkey
+     server_age = 0
+     server_addr = ("85.127.183.133", 4321)
+};
+  {     server_network = Donkey
+     server_age = 0
+     server_addr = ("85.127.183.142", 4321)
+};
+  {     server_network = Donkey
+     server_age = 771357386
+     server_addr = ("180.113.232.20", 44444)
+     server_name = chouchou
+};
+  {     server_network = Donkey
+     server_age = 773001042
+     server_addr = ("195.206.234.244", 4661)
+     server_name = "Emule.Best Official Server"
+};
+  {     server_network = Donkey
+     server_age = 773006331
+     server_addr = ("85.137.248.210", 58612)
+     server_name = "Euro-NL-Server"
+};
+  {     server_network = Donkey
+     server_age = 0
+     server_addr = ("85.127.183.98", 4321)
+};
+  {     server_network = Donkey
+     server_age = 772906084
+     server_addr = ("85.127.181.164", 4321)
+     server_name = Hugo1
+};
+  {     server_network = Donkey
+     server_age = 772999869
+     server_addr = ("85.127.181.140", 4321)
+     server_name = Hugo1
+};
+  {     server_network = Donkey
+     server_age = 0
+     server_addr = ("85.127.180.100", 4321)
+};
+  {     server_network = Donkey
+     server_age = 0
+     server_addr = ("85.127.182.62", 4321)
+};
+  {     server_network = Donkey
+     server_age = 0
+     server_addr = ("85.127.182.43", 4321)
+};
+  {     server_network = Donkey
+     server_age = 0
+     server_addr = ("85.127.182.248", 4321)
+};
+  {     server_network = Donkey
+     server_age = 776872606
+     server_addr = ("185.101.157.38", 6665)
+     server_name = Pilatus
+};]
+ Overnet = {
+
+	(* List of IP addresses to use to boot Kademlia networks *)
+   boot_peers = []
+}
+ Kademlia = {
+
+	(* List of IP addresses to use to boot Kademlia networks *)
+   boot_peers = [
+    ("81.56.68.218", 64230);
+    ("45.87.251.153", 4858);
+    ("2.3.224.184", 4672);
+    ("2.239.16.85", 39878);
+    ("79.112.26.35", 4672);
+    ("109.186.108.237", 4665);
+    ("62.98.72.52", 46286);
+    ("139.47.8.19", 4678);
+    ("151.42.31.218", 14134);
+    ("181.29.157.220", 9672);
+    ("85.86.208.7", 4665);
+    ("171.222.191.233", 7612);
+    ("1.161.155.93", 20581);
+    ("79.112.123.133", 1030);
+    ("184.83.33.165", 16965);
+    ("79.155.65.108", 4672);
+    ("119.206.36.29", 53);
+    ("85.50.76.165", 6436)]
+}
+
+(*
+ The following options are not used (errors, obsolete, ...) 
+*)

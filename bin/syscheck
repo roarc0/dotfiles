@@ -1,0 +1,1276 @@
+#!/usr/bin/env bash
+# syscheck — Linux system health checkup: SSD wear, performance, security
+# Usage: syscheck [--fix] [--category CATEGORY] [--quiet]
+#   Default: dry-run (show what needs fixing)
+#   --fix: apply changes (requires root for most fixes)
+#   --category: run only one category (disk, perf, security, services)
+#   --quiet: only show issues, skip OK items
+
+set -euo pipefail
+
+# --- Colors & output ---
+RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'
+BLUE='\033[0;34m'; CYAN='\033[0;36m'; BOLD='\033[1m'; DIM='\033[2m'; NC='\033[0m'
+
+FIX=false
+QUIET=false
+HARDENED=false
+CATEGORY="all"
+ISSUES=0
+FIXED=0
+SKIPPED=0
+OK_COUNT=0
+
+usage() {
+    cat <<'EOF'
+syscheck — Linux system sanity checkup
+
+Usage: syscheck [OPTIONS]
+
+Options:
+  --fix              Apply fixes (default: dry-run, show only)
+  --hardened         Include aggressive security fixes (may break gaming/Proton)
+  --category CAT     Run one category: disk, perf, security, services
+  --quiet            Only show issues, skip OK items
+  -h, --help         Show this help
+
+Categories:
+  disk       SSD/disk wear, SMART health, TRIM, journal, swap
+  perf       CPU, memory, network, scheduler, I/O tuning
+  security   Kernel hardening, permissions, network, ports, vulns
+  services   Unnecessary services, coredumps, debug logging
+
+Hardened mode enables opt-in security fixes that may impact gaming:
+  - kernel.io_uring_disabled=2    (some Proton games use io_uring)
+  - kernel.kexec_load_disabled=1  (one-way switch, needs reboot to undo)
+  - kernel.sysrq=0               (can't recover from GPU hangs via SysRq)
+  - kernel.panic_on_oops=1       (reboots on oops instead of continuing)
+
+Examples:
+  syscheck                    # dry-run, show everything
+  syscheck --fix              # apply safe fixes (needs root)
+  syscheck --fix --hardened   # apply all fixes including aggressive ones
+  syscheck --category disk    # check only disk-related items
+  syscheck --quiet            # only show problems
+EOF
+    exit 0
+}
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --fix) FIX=true; shift ;;
+        --hardened) HARDENED=true; shift ;;
+        --category) CATEGORY="$2"; shift 2 ;;
+        --quiet) QUIET=true; shift ;;
+        -h|--help) usage ;;
+        *) echo "Unknown option: $1"; usage ;;
+    esac
+done
+
+header()    { echo -e "\n${BOLD}${BLUE}━━━ $1 ━━━${NC}"; }
+subheader() { echo -e "\n  ${BOLD}${DIM}── $1 ──${NC}"; }
+
+ok() {
+    ((OK_COUNT++)) || true
+    $QUIET || echo -e "  ${GREEN}✓${NC} $1"
+}
+
+warn() {
+    ((ISSUES++)) || true
+    echo -e "  ${YELLOW}⚠${NC} $1"
+}
+
+bad() {
+    ((ISSUES++)) || true
+    echo -e "  ${RED}✗${NC} $1"
+}
+
+info() {
+    $QUIET || echo -e "  ${CYAN}ℹ${NC} $1"
+}
+
+fix_msg() {
+    if $FIX; then
+        echo -e "    ${GREEN}→ applied${NC}"
+        ((FIXED++)) || true
+    else
+        echo -e "    ${YELLOW}→ run with --fix to apply${NC}"
+        ((SKIPPED++)) || true
+    fi
+}
+
+need_root() {
+    if [[ $EUID -ne 0 ]]; then
+        echo -e "    ${RED}→ needs root (run with sudo)${NC}"
+        ((SKIPPED++)) || true
+        return 1
+    fi
+    return 0
+}
+
+# Apply a sysctl if current value differs
+check_sysctl() {
+    local key="$1" want="$2" desc="$3"
+    local current
+    current=$(sysctl -n "$key" 2>/dev/null) || { info "$key: not available on this kernel"; return; }
+    if [[ "$current" == "$want" ]]; then
+        ok "$desc ($key = $current)"
+    else
+        warn "$desc ($key = $current, want $want)"
+        if $FIX; then
+            if need_root; then
+                sysctl -w "$key=$want" >/dev/null 2>&1
+                # Persist
+                local conf="/etc/sysctl.d/90-syscheck.conf"
+                mkdir -p /etc/sysctl.d
+                grep -q "^$key" "$conf" 2>/dev/null && sed -i "s|^$key.*|$key = $want|" "$conf" \
+                    || echo "$key = $want" >> "$conf"
+                echo -e "    ${GREEN}→ applied & persisted${NC}"
+                ((FIXED++)) || true
+            fi
+        else
+            fix_msg
+        fi
+    fi
+}
+
+# Check if file contains expected content
+check_file_contains() {
+    local file="$1" content="$2" desc="$3"
+    if [[ -f "$file" ]] && grep -qF "$content" "$file" 2>/dev/null; then
+        ok "$desc"
+    else
+        warn "$desc"
+        if $FIX; then
+            if need_root; then
+                mkdir -p "$(dirname "$file")"
+                echo "$content" >> "$file"
+                echo -e "    ${GREEN}→ applied${NC}"
+                ((FIXED++)) || true
+            fi
+        else
+            fix_msg
+        fi
+    fi
+}
+
+# Helper: get base block device for a path
+get_root_disk() {
+    local root_dev base_dev
+    root_dev=$(findmnt -no SOURCE / 2>/dev/null | sed 's/\[.*\]//' | head -1)
+    base_dev=$(lsblk -ndo PKNAME "$root_dev" 2>/dev/null || basename "$(readlink -f "$root_dev")" | sed 's/[0-9]*$//')
+    echo "$base_dev"
+}
+
+# ============================================================
+# DISK / SSD WEAR REDUCTION
+# ============================================================
+check_disk() {
+    header "Disk / SSD Wear Reduction"
+
+    # --- SMART / NVMe health ---
+    subheader "Drive Health (SMART/NVMe)"
+
+    for disk in /sys/block/nvme* /sys/block/sd*; do
+        [[ -d "$disk" ]] || continue
+        local name rot
+        name=$(basename "$disk")
+        rot=$(cat "$disk/queue/rotational" 2>/dev/null || echo "?")
+
+        if [[ "$name" == nvme* ]]; then
+            if command -v nvme &>/dev/null; then
+                local pct_used temp
+                pct_used=$(nvme smart-log "/dev/$name" 2>/dev/null | grep -i 'percentage_used' | awk -F: '{print $2}' | tr -d '[:space:]%' || true)
+                temp=$(nvme smart-log "/dev/$name" 2>/dev/null | grep -i 'temperature' | head -1 | awk -F: '{print $2}' | tr -d '[:space:]' | sed 's/C$//' || true)
+
+                if [[ -n "$pct_used" ]]; then
+                    if [[ "$pct_used" -lt 80 ]]; then
+                        ok "$name: ${pct_used}% wear used"
+                    elif [[ "$pct_used" -lt 95 ]]; then
+                        warn "$name: ${pct_used}% wear used (plan replacement)"
+                    else
+                        bad "$name: ${pct_used}% wear used (critical — replace soon)"
+                    fi
+                else
+                    info "$name: could not read NVMe SMART (try as root)"
+                fi
+
+                if [[ -n "$temp" ]]; then
+                    local temp_num
+                    temp_num=$(echo "$temp" | grep -oP '^\d+' || true)
+                    if [[ -n "$temp_num" && "$temp_num" -gt 70 ]]; then
+                        warn "$name: temperature ${temp} (high — check cooling)"
+                    elif [[ -n "$temp_num" ]]; then
+                        ok "$name: temperature ${temp}°C"
+                    fi
+                fi
+            else
+                info "$name: install nvme-cli for health monitoring"
+            fi
+        elif [[ "$rot" == "0" ]]; then
+            # SATA SSD
+            if command -v smartctl &>/dev/null; then
+                local wear
+                wear=$(smartctl -A "/dev/$name" 2>/dev/null | grep -iE 'wear_leveling|wearout|media_wearout' | awk '{print $4}' | head -1 || true)
+                if [[ -n "$wear" ]]; then
+                    if [[ "$wear" -gt 20 ]]; then
+                        ok "$name: wear indicator $wear"
+                    elif [[ "$wear" -gt 5 ]]; then
+                        warn "$name: wear indicator $wear (aging)"
+                    else
+                        bad "$name: wear indicator $wear (replace soon)"
+                    fi
+                else
+                    info "$name: could not read SMART wear (try as root)"
+                fi
+            else
+                info "$name: install smartmontools for health monitoring"
+            fi
+        fi
+    done
+
+    # --- TRIM verification ---
+    subheader "TRIM & Discard"
+
+    local trim_ok=true
+    if command -v lsblk &>/dev/null; then
+        while IFS= read -r line; do
+            local bname disc_gran disc_max
+            bname=$(echo "$line" | awk '{print $1}')
+            disc_gran=$(echo "$line" | awk '{print $2}')
+            disc_max=$(echo "$line" | awk '{print $3}')
+            [[ -z "$bname" ]] && continue
+            local brot
+            brot=$(cat "/sys/block/${bname}/queue/rotational" 2>/dev/null || echo 1)
+            if [[ "$brot" == "0" ]]; then
+                if [[ "$disc_gran" == "0B" || "$disc_max" == "0B" ]]; then
+                    bad "$bname: TRIM/discard not passing through (DISC-GRAN=$disc_gran)"
+                    trim_ok=false
+                else
+                    ok "$bname: TRIM supported (gran=$disc_gran, max=$disc_max)"
+                fi
+            fi
+        done < <(lsblk -ndo NAME,DISC-GRAN,DISC-MAX 2>/dev/null)
+    fi
+
+    # Check LUKS allow_discards
+    if command -v dmsetup &>/dev/null; then
+        local luks_found=false
+        while IFS= read -r line; do
+            [[ -z "$line" ]] && continue
+            luks_found=true
+            local dm_name
+            dm_name=$(echo "$line" | awk -F: '{print $1}')
+            if dmsetup table "$dm_name" 2>/dev/null | grep -q allow_discards; then
+                ok "LUKS $dm_name: allow_discards enabled"
+            else
+                warn "LUKS $dm_name: allow_discards not set (TRIM blocked)"
+                info "Add 'discard' to /etc/crypttab options"
+            fi
+        done < <(dmsetup ls --target crypt 2>/dev/null | awk '{print $1}')
+    fi
+
+    # LVM discard
+    if [[ -f /etc/lvm/lvm.conf ]]; then
+        if grep -q '^\s*issue_discards\s*=\s*1' /etc/lvm/lvm.conf 2>/dev/null; then
+            ok "LVM: issue_discards = 1"
+        elif lvs &>/dev/null 2>&1; then
+            warn "LVM: issue_discards not enabled in /etc/lvm/lvm.conf"
+        fi
+    fi
+
+    # --- Journal: volatile (RAM) or size-limited ---
+    subheader "Systemd Journal"
+
+    local journal_storage
+    journal_storage=$(grep -s '^\s*Storage=' /etc/systemd/journald.conf 2>/dev/null | tail -1 | cut -d= -f2 | tr -d '[:space:]' || true)
+    local journal_size
+    journal_size=$(grep -s '^\s*SystemMaxUse=' /etc/systemd/journald.conf 2>/dev/null | tail -1 | cut -d= -f2 | tr -d '[:space:]' || true)
+    local journal_runtime_size
+    journal_runtime_size=$(grep -s '^\s*RuntimeMaxUse=' /etc/systemd/journald.conf 2>/dev/null | tail -1 | cut -d= -f2 | tr -d '[:space:]' || true)
+
+    if [[ "$journal_storage" == "volatile" ]]; then
+        ok "Journal storage: volatile (RAM-only)"
+        if [[ -n "$journal_runtime_size" ]]; then
+            ok "Journal runtime max: $journal_runtime_size"
+        else
+            warn "Journal RuntimeMaxUse not set (unbounded RAM usage)"
+            if $FIX; then
+                if need_root; then
+                    sed -i '/^\[Journal\]/a RuntimeMaxUse=64M' /etc/systemd/journald.conf 2>/dev/null \
+                        || echo -e "[Journal]\nRuntimeMaxUse=64M" >> /etc/systemd/journald.conf
+                    systemctl restart systemd-journald
+                    echo -e "    ${GREEN}→ set RuntimeMaxUse=64M, restarted journald${NC}"
+                    ((FIXED++)) || true
+                fi
+            else
+                fix_msg
+            fi
+        fi
+    elif [[ "$journal_storage" == "persistent" || -z "$journal_storage" ]]; then
+        local base_dev
+        base_dev=$(get_root_disk)
+        local rotational
+        rotational=$(cat "/sys/block/${base_dev}/queue/rotational" 2>/dev/null)
+
+        if [[ "$rotational" == "0" ]]; then
+            bad "Journal writing to SSD (Storage=${journal_storage:-auto})"
+            info "Recommend: Storage=volatile + RuntimeMaxUse=64M"
+            if $FIX; then
+                if need_root; then
+                    local jconf="/etc/systemd/journald.conf"
+                    if grep -q '^\s*Storage=' "$jconf" 2>/dev/null; then
+                        sed -i 's/^\s*Storage=.*/Storage=volatile/' "$jconf"
+                    else
+                        sed -i '/^\[Journal\]/a Storage=volatile' "$jconf"
+                    fi
+                    if grep -q '^\s*RuntimeMaxUse=' "$jconf" 2>/dev/null; then
+                        sed -i 's/^\s*RuntimeMaxUse=.*/RuntimeMaxUse=64M/' "$jconf"
+                    else
+                        sed -i '/Storage=volatile/a RuntimeMaxUse=64M' "$jconf"
+                    fi
+                    systemctl restart systemd-journald
+                    echo -e "    ${GREEN}→ switched journal to volatile (64M max), restarted journald${NC}"
+                    ((FIXED++)) || true
+                fi
+            else
+                fix_msg
+            fi
+        else
+            ok "Journal on rotational disk (wear not a concern)"
+            if [[ -z "$journal_size" ]]; then
+                warn "Journal SystemMaxUse not set (can grow unbounded)"
+                if $FIX; then
+                    if need_root; then
+                        local jconf="/etc/systemd/journald.conf"
+                        if grep -q '^\s*SystemMaxUse=' "$jconf" 2>/dev/null; then
+                            sed -i 's/^\s*SystemMaxUse=.*/SystemMaxUse=256M/' "$jconf"
+                        else
+                            sed -i '/^\[Journal\]/a SystemMaxUse=256M' "$jconf"
+                        fi
+                        systemctl restart systemd-journald
+                        echo -e "    ${GREEN}→ set SystemMaxUse=256M${NC}"
+                        ((FIXED++)) || true
+                    fi
+                else
+                    fix_msg
+                fi
+            else
+                ok "Journal SystemMaxUse: $journal_size"
+            fi
+        fi
+    fi
+
+    # --- Swap & memory ---
+    subheader "Swap & Memory"
+
+    local swappiness
+    swappiness=$(sysctl -n vm.swappiness 2>/dev/null)
+    if [[ -n "$swappiness" ]]; then
+        if [[ "$swappiness" -le 10 ]]; then
+            ok "Swappiness: $swappiness (low, good for SSD)"
+        elif [[ "$swappiness" -le 30 ]]; then
+            warn "Swappiness: $swappiness (consider 10 for SSD)"
+            check_sysctl vm.swappiness 10 "Reduce swappiness to 10"
+        else
+            bad "Swappiness: $swappiness (too high for SSD)"
+            check_sysctl vm.swappiness 10 "Reduce swappiness to 10"
+        fi
+    fi
+
+    check_sysctl vm.vfs_cache_pressure 50 "VFS cache pressure (keep dentries/inodes in cache longer)"
+    check_sysctl vm.page_cluster 0 "Swap readahead (0 = single page, optimal for SSD)"
+
+    # --- zram / zswap ---
+    local zswap_enabled
+    zswap_enabled=$(cat /sys/module/zswap/parameters/enabled 2>/dev/null || true)
+    local zram_active=false
+    if command -v zramctl &>/dev/null && zramctl 2>/dev/null | grep -q '/dev/zram'; then
+        zram_active=true
+    fi
+
+    if $zram_active; then
+        local zram_comp
+        zram_comp=$(cat /sys/block/zram0/comp_algorithm 2>/dev/null | grep -oP '\[\K[^\]]+' || true)
+        ok "zram active (compressed RAM swap)"
+        if [[ -n "$zram_comp" ]]; then
+            if [[ "$zram_comp" == "lz4" || "$zram_comp" == "zstd" ]]; then
+                ok "zram compressor: $zram_comp"
+            else
+                info "zram compressor: $zram_comp (lz4 or zstd preferred)"
+            fi
+        fi
+        if [[ "$zswap_enabled" == "Y" ]]; then
+            warn "Both zram and zswap active (disable one — prefer zram)"
+            info "Add zswap.enabled=0 to kernel cmdline"
+        fi
+    elif [[ "$zswap_enabled" == "Y" ]]; then
+        ok "zswap enabled (compressed swap cache)"
+    else
+        info "No compressed swap (zram/zswap). Consider zram for less SSD wear"
+    fi
+
+    # --- /tmp as tmpfs ---
+    subheader "Filesystem & Mounts"
+
+    if findmnt -n /tmp | grep -q tmpfs 2>/dev/null; then
+        ok "/tmp is tmpfs (RAM-backed)"
+    else
+        warn "/tmp is on disk (consider tmpfs)"
+        info "Add to /etc/fstab: tmpfs /tmp tmpfs defaults,noatime,size=2G 0 0"
+        if $FIX; then
+            if need_root; then
+                if ! grep -q 'tmpfs.*/tmp' /etc/fstab 2>/dev/null; then
+                    echo "tmpfs /tmp tmpfs defaults,noatime,nosuid,nodev,size=2G 0 0" >> /etc/fstab
+                    echo -e "    ${GREEN}→ added tmpfs /tmp to fstab (mount on next boot or: mount -a)${NC}"
+                    ((FIXED++)) || true
+                else
+                    info "Already in fstab but not mounted"
+                fi
+            fi
+        else
+            fix_msg
+        fi
+    fi
+
+    # --- noatime on SSD partitions ---
+    while IFS= read -r line; do
+        local dev mnt fs opts
+        dev=$(echo "$line" | awk '{print $1}')
+        mnt=$(echo "$line" | awk '{print $2}')
+        fs=$(echo "$line" | awk '{print $3}')
+        opts=$(echo "$line" | awk '{print $4}')
+        [[ "$fs" == "tmpfs" || "$fs" == "devtmpfs" || "$fs" == "proc" || "$fs" == "sysfs" ]] && continue
+        local bdev
+        bdev=$(lsblk -ndo PKNAME "$dev" 2>/dev/null || true)
+        [[ -z "$bdev" ]] && continue
+        local rot
+        rot=$(cat "/sys/block/$bdev/queue/rotational" 2>/dev/null || echo 1)
+        if [[ "$rot" == "0" ]]; then
+            if echo "$opts" | grep -qE '(noatime|relatime)'; then
+                ok "$mnt: has noatime/relatime"
+            else
+                warn "$mnt ($dev): missing noatime on SSD"
+                info "Add noatime to mount options in /etc/fstab"
+                # ponytail: not auto-fixing fstab mount options — too dangerous to sed fstab entries
+                ((SKIPPED++)) || true
+            fi
+        fi
+    done < <(mount | grep '^/' | awk '{print $1, $3, $5, $6}' | sed 's/[()]//g')
+
+    # --- ext4 commit interval ---
+    while IFS= read -r line; do
+        local emnt edev eopts
+        emnt=$(echo "$line" | awk '{print $1}')
+        edev=$(echo "$line" | awk '{print $2}')
+        eopts=$(echo "$line" | awk '{print $3}')
+        local ebdev
+        ebdev=$(lsblk -ndo PKNAME "$edev" 2>/dev/null || true)
+        [[ -z "$ebdev" ]] && continue
+        local erot
+        erot=$(cat "/sys/block/$ebdev/queue/rotational" 2>/dev/null || echo 1)
+        if [[ "$erot" == "0" ]]; then
+            if echo "$eopts" | grep -q 'commit='; then
+                local cval
+                cval=$(echo "$eopts" | grep -oP 'commit=\K\d+')
+                if [[ "$cval" -ge 30 ]]; then
+                    ok "$emnt: ext4 commit=$cval"
+                else
+                    info "$emnt: ext4 commit=$cval (consider 30-60 for SSD wear)"
+                fi
+            else
+                info "$emnt: ext4 default commit=5 (consider commit=30 in fstab for SSD)"
+            fi
+        fi
+    done < <(findmnt -t ext4 -nro TARGET,SOURCE,OPTIONS 2>/dev/null)
+
+    # --- Partition alignment ---
+    if command -v parted &>/dev/null; then
+        for disk in /sys/block/nvme* /sys/block/sd*; do
+            [[ -d "$disk" ]] || continue
+            local pname
+            pname=$(basename "$disk")
+            local prot
+            prot=$(cat "$disk/queue/rotational" 2>/dev/null || echo 1)
+            [[ "$prot" != "0" ]] && continue
+            local part_num
+            for part in /sys/block/"$pname"/"$pname"*; do
+                [[ -d "$part" ]] || continue
+                part_num=$(cat "$part/partition" 2>/dev/null || true)
+                [[ -z "$part_num" ]] && continue
+                local aligned
+                aligned=$(parted -s "/dev/$pname" align-check optimal "$part_num" 2>/dev/null || true)
+                if echo "$aligned" | grep -qi 'aligned'; then
+                    ok "$pname p$part_num: partition aligned"
+                elif [[ -n "$aligned" ]]; then
+                    warn "$pname p$part_num: partition NOT aligned (write amplification)"
+                fi
+            done
+        done
+    fi
+
+    # --- fstrim timer ---
+    if systemctl is-enabled fstrim.timer &>/dev/null; then
+        ok "fstrim.timer enabled (periodic TRIM)"
+    elif systemctl list-unit-files fstrim.timer &>/dev/null 2>&1; then
+        warn "fstrim.timer not enabled"
+        if $FIX; then
+            if need_root; then
+                systemctl enable --now fstrim.timer
+                echo -e "    ${GREEN}→ enabled fstrim.timer${NC}"
+                ((FIXED++)) || true
+            fi
+        else
+            fix_msg
+        fi
+    else
+        info "fstrim.timer not available (manual TRIM or discard mount option needed)"
+    fi
+
+    # --- Dirty writeback ---
+    subheader "Write Behavior"
+
+    check_sysctl vm.dirty_writeback_centisecs 1500 "Dirty writeback interval (15s reduces write frequency)"
+    check_sysctl vm.dirty_expire_centisecs 1500 "Dirty expire age (15s, batch writes)"
+    check_sysctl vm.dirty_ratio 15 "Dirty ratio (% RAM before sync)"
+    check_sysctl vm.dirty_background_ratio 5 "Dirty background ratio (% RAM before background flush)"
+}
+
+# ============================================================
+# PERFORMANCE
+# ============================================================
+check_perf() {
+    header "Performance Tuning"
+
+    # --- I/O scheduler ---
+    subheader "I/O Scheduler & Storage"
+
+    for disk in /sys/block/sd* /sys/block/nvme* /sys/block/vd*; do
+        [[ -d "$disk" ]] || continue
+        local name rot sched
+        name=$(basename "$disk")
+        rot=$(cat "$disk/queue/rotational" 2>/dev/null || echo "?")
+        sched=$(cat "$disk/queue/scheduler" 2>/dev/null || echo "?")
+        local active
+        active=$(echo "$sched" | grep -oP '\[\K[^\]]+')
+        if [[ "$rot" == "0" ]]; then
+            if [[ "$active" == "none" || "$active" == "mq-deadline" ]]; then
+                ok "$name (SSD): scheduler=$active"
+            else
+                warn "$name (SSD): scheduler=$active (prefer none or mq-deadline)"
+                if $FIX && need_root; then
+                    echo "none" > "$disk/queue/scheduler" 2>/dev/null && {
+                        echo -e "    ${GREEN}→ set to none${NC}"
+                        ((FIXED++)) || true
+                    }
+                else
+                    $FIX || fix_msg
+                fi
+            fi
+        else
+            if [[ "$active" == "bfq" || "$active" == "mq-deadline" ]]; then
+                ok "$name (HDD): scheduler=$active"
+            else
+                info "$name (HDD): scheduler=$active (bfq or mq-deadline recommended)"
+            fi
+        fi
+    done
+
+    # --- Readahead ---
+    if command -v blockdev &>/dev/null; then
+        for disk in /sys/block/nvme* /sys/block/sd*; do
+            [[ -d "$disk" ]] || continue
+            local raname
+            raname=$(basename "$disk")
+            local ra
+            ra=$(blockdev --getra "/dev/$raname" 2>/dev/null || true)
+            if [[ -n "$ra" ]]; then
+                ok "$raname: readahead=${ra} sectors"
+            fi
+        done
+    fi
+
+    # --- Network performance ---
+    subheader "Network"
+
+    check_sysctl net.core.default_qdisc fq "Fair queuing (better for BBR/pacing)"
+    check_sysctl net.ipv4.tcp_congestion_control bbr "TCP BBR congestion control"
+
+    local bbr_avail
+    bbr_avail=$(sysctl -n net.ipv4.tcp_available_congestion_control 2>/dev/null)
+    if [[ -n "$bbr_avail" ]] && ! echo "$bbr_avail" | grep -q bbr; then
+        info "BBR not available in kernel — load tcp_bbr module"
+        if $FIX && need_root; then
+            modprobe tcp_bbr 2>/dev/null && {
+                check_file_contains /etc/modules-load.d/bbr.conf "tcp_bbr" "Persist tcp_bbr module"
+            }
+        fi
+    fi
+
+    check_sysctl net.core.rmem_max 16777216 "TCP receive buffer max (16MB)"
+    check_sysctl net.core.wmem_max 16777216 "TCP send buffer max (16MB)"
+    check_sysctl net.ipv4.tcp_fastopen 3 "TCP Fast Open (client+server)"
+    check_sysctl net.ipv4.tcp_slow_start_after_idle 0 "Disable slow start after idle"
+    check_sysctl net.core.netdev_max_backlog 16384 "NIC backlog queue (burst handling)"
+    check_sysctl net.core.somaxconn 8192 "Listen backlog max"
+    check_sysctl net.ipv4.tcp_mtu_probing 1 "TCP MTU probing (fixes VPN/tunnel hangs)"
+    check_sysctl net.ipv4.tcp_no_metrics_save 1 "Don't cache stale TCP metrics"
+
+    # --- CPU & scheduler ---
+    subheader "CPU & Scheduler"
+
+    # Transparent huge pages
+    local thp
+    thp=$(cat /sys/kernel/mm/transparent_hugepage/enabled 2>/dev/null)
+    if [[ -n "$thp" ]]; then
+        local thp_active
+        thp_active=$(echo "$thp" | grep -oP '\[\K[^\]]+')
+        if [[ "$thp_active" == "madvise" ]]; then
+            ok "Transparent huge pages: madvise (app-controlled)"
+        elif [[ "$thp_active" == "always" ]]; then
+            warn "Transparent huge pages: always (can cause latency spikes)"
+            info "Recommend: madvise"
+            if $FIX && need_root; then
+                echo madvise > /sys/kernel/mm/transparent_hugepage/enabled
+                echo -e "    ${GREEN}→ set to madvise${NC}"
+                ((FIXED++)) || true
+            else
+                $FIX || fix_msg
+            fi
+        else
+            ok "Transparent huge pages: $thp_active"
+        fi
+    fi
+
+    # CPU governor
+    local gov_path="/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor"
+    if [[ -f "$gov_path" ]]; then
+        local gov
+        gov=$(cat "$gov_path")
+        if [[ "$gov" == "performance" || "$gov" == "schedutil" ]]; then
+            ok "CPU governor: $gov"
+        else
+            info "CPU governor: $gov (performance or schedutil may be faster)"
+        fi
+    fi
+
+    # Scheduler tuning
+    check_sysctl kernel.sched_migration_cost_ns 5000000 "Scheduler migration cost (reduce CPU migrations)"
+
+    # Kernel preemption
+    local preempt
+    preempt=$(uname -v 2>/dev/null || true)
+    if echo "$preempt" | grep -qi 'PREEMPT_RT'; then
+        ok "Kernel: PREEMPT_RT (real-time)"
+    elif echo "$preempt" | grep -qi 'PREEMPT'; then
+        ok "Kernel: PREEMPT (good desktop responsiveness)"
+    else
+        info "Kernel: no PREEMPT flag (consider a preempt kernel for desktop)"
+    fi
+
+    # NMI watchdog
+    local nmi
+    nmi=$(sysctl -n kernel.nmi_watchdog 2>/dev/null || true)
+    if [[ "$nmi" == "0" ]]; then
+        ok "NMI watchdog: disabled (frees perf counter)"
+    elif [[ "$nmi" == "1" ]]; then
+        info "NMI watchdog: enabled (disable with kernel.nmi_watchdog=0 or nowatchdog boot param)"
+    fi
+
+    # --- Memory ---
+    subheader "Memory"
+
+    # File descriptor limits
+    local nofile
+    nofile=$(ulimit -n 2>/dev/null)
+    if [[ -n "$nofile" && "$nofile" -lt 65536 ]]; then
+        warn "Open file limit: $nofile (low, recommend 65536+)"
+        info "Set in /etc/security/limits.conf or systemd unit"
+    else
+        ok "Open file limit: ${nofile:-unknown}"
+    fi
+
+    # inotify watches
+    local watches
+    watches=$(sysctl -n fs.inotify.max_user_watches 2>/dev/null)
+    if [[ -n "$watches" && "$watches" -lt 524288 ]]; then
+        warn "inotify watches: $watches (low for dev workloads)"
+        check_sysctl fs.inotify.max_user_watches 524288 "Increase inotify watches"
+    else
+        ok "inotify watches: ${watches:-unknown}"
+    fi
+
+    # max_map_count (Steam/Proton/Electron)
+    check_sysctl vm.max_map_count 2147483642 "Max memory map areas (Steam/Proton/Electron)"
+
+    # min_free_kbytes
+    local total_kb min_free
+    total_kb=$(grep MemTotal /proc/meminfo 2>/dev/null | awk '{print $2}' || true)
+    min_free=$(sysctl -n vm.min_free_kbytes 2>/dev/null || true)
+    if [[ -n "$total_kb" && -n "$min_free" ]]; then
+        local want_min_free=$(( total_kb / 100 ))  # 1% of RAM
+        [[ "$want_min_free" -gt 262144 ]] && want_min_free=262144  # cap at 256M
+        [[ "$want_min_free" -lt 65536 ]] && want_min_free=65536    # floor at 64M
+        if [[ "$min_free" -ge "$want_min_free" ]]; then
+            ok "vm.min_free_kbytes: ${min_free} (adequate)"
+        else
+            warn "vm.min_free_kbytes: ${min_free} (low — recommend ${want_min_free})"
+            check_sysctl vm.min_free_kbytes "$want_min_free" "Reserve memory for allocation headroom"
+        fi
+    fi
+
+    check_sysctl vm.zone_reclaim_mode 0 "Zone reclaim mode (avoid per-zone reclaim stalls)"
+
+    # --- irqbalance ---
+    subheader "System Services"
+
+    if systemctl is-active irqbalance.service &>/dev/null 2>&1; then
+        ok "irqbalance: running (IRQs distributed across CPUs)"
+    elif systemctl list-unit-files irqbalance.service &>/dev/null 2>&1; then
+        warn "irqbalance not running (IRQs pile on CPU0)"
+        if $FIX && need_root; then
+            systemctl enable --now irqbalance.service
+            echo -e "    ${GREEN}→ enabled irqbalance${NC}"
+            ((FIXED++)) || true
+        else
+            $FIX || fix_msg
+        fi
+    else
+        info "irqbalance not installed (consider installing for multi-core systems)"
+    fi
+}
+
+# ============================================================
+# SECURITY HARDENING
+# ============================================================
+check_security() {
+    header "Security Hardening"
+
+    # --- Kernel hardening ---
+    subheader "Kernel"
+
+    check_sysctl kernel.kptr_restrict 2 "Hide kernel pointers from all users"
+    check_sysctl kernel.dmesg_restrict 1 "Restrict dmesg to root"
+    check_sysctl kernel.perf_event_paranoid 3 "Restrict perf events"
+
+    # ASLR
+    local aslr
+    aslr=$(sysctl -n kernel.randomize_va_space 2>/dev/null)
+    if [[ "$aslr" == "2" ]]; then
+        ok "ASLR: full randomization"
+    else
+        bad "ASLR: $aslr (should be 2)"
+        check_sysctl kernel.randomize_va_space 2 "Enable full ASLR"
+    fi
+
+    # ASLR entropy
+    check_sysctl vm.mmap_rnd_bits 32 "ASLR entropy (max mmap randomization)"
+    check_sysctl vm.mmap_rnd_compat_bits 16 "ASLR entropy for 32-bit compat"
+
+    # ptrace
+    check_sysctl kernel.yama.ptrace_scope 1 "Restrict ptrace to parent process"
+
+    # eBPF attack surface (safe — no gaming impact)
+    check_sysctl kernel.unprivileged_bpf_disabled 1 "Disable unprivileged eBPF (CVE attack surface)"
+    check_sysctl net.core.bpf_jit_harden 2 "Harden BPF JIT (anti-heap spray)"
+
+    # --- Hardened-only: may break gaming/Proton ---
+    if $HARDENED; then
+        check_sysctl kernel.io_uring_disabled 2 "Disable io_uring (large attack surface)"
+    else
+        local iouring
+        iouring=$(sysctl -n kernel.io_uring_disabled 2>/dev/null || true)
+        if [[ -n "$iouring" && "$iouring" != "2" ]]; then
+            info "io_uring enabled (use --hardened to disable — may break Proton games)"
+        fi
+    fi
+
+    # SysRq
+    local sysrq
+    sysrq=$(sysctl -n kernel.sysrq 2>/dev/null || true)
+    if [[ "$sysrq" == "0" ]]; then
+        ok "SysRq: disabled"
+    elif [[ -n "$sysrq" && "$sysrq" != "1" ]]; then
+        ok "SysRq: restricted (bitmask $sysrq)"
+    elif [[ "$sysrq" == "1" ]]; then
+        if $HARDENED; then
+            warn "SysRq: fully enabled (local users can run kernel commands)"
+            check_sysctl kernel.sysrq 0 "Disable SysRq"
+        else
+            info "SysRq: fully enabled (use --hardened to disable — useful for GPU hang recovery)"
+        fi
+    fi
+
+    # Kexec
+    if $HARDENED; then
+        check_sysctl kernel.kexec_load_disabled 1 "Disable kexec (prevent unsigned kernel loading)"
+    else
+        local kexec_val
+        kexec_val=$(sysctl -n kernel.kexec_load_disabled 2>/dev/null || true)
+        if [[ "$kexec_val" == "0" ]]; then
+            info "kexec enabled (use --hardened to disable — one-way switch, needs reboot to undo)"
+        elif [[ "$kexec_val" == "1" ]]; then
+            ok "kexec: disabled"
+        fi
+    fi
+
+    # Filesystem protections
+    check_sysctl fs.protected_hardlinks 1 "Protect hardlinks"
+    check_sysctl fs.protected_symlinks 1 "Protect symlinks"
+    check_sysctl fs.protected_fifos 2 "Protect FIFOs in sticky dirs"
+    check_sysctl fs.protected_regular 2 "Protect regular files in sticky dirs"
+
+    # Core dumps
+    local coredump
+    coredump=$(sysctl -n fs.suid_dumpable 2>/dev/null)
+    if [[ "$coredump" == "0" ]]; then
+        ok "SUID core dumps: disabled"
+    else
+        warn "SUID core dumps: enabled ($coredump)"
+        check_sysctl fs.suid_dumpable 0 "Disable SUID core dumps"
+    fi
+
+    # Oops behavior
+    if $HARDENED; then
+        check_sysctl kernel.panic_on_oops 1 "Panic on oops (don't continue in compromised state)"
+    else
+        local oops_val
+        oops_val=$(sysctl -n kernel.panic_on_oops 2>/dev/null || true)
+        if [[ "$oops_val" == "1" ]]; then
+            ok "Panic on oops: enabled"
+        else
+            info "panic_on_oops=0 (use --hardened to enable — reboots on kernel oops)"
+        fi
+    fi
+
+    # --- CPU vulnerabilities ---
+    subheader "CPU Vulnerabilities"
+
+    local vuln_dir="/sys/devices/system/cpu/vulnerabilities"
+    if [[ -d "$vuln_dir" ]]; then
+        local has_vuln=false
+        for vf in "$vuln_dir"/*; do
+            [[ -f "$vf" ]] || continue
+            local vname vstat
+            vname=$(basename "$vf")
+            vstat=$(cat "$vf" 2>/dev/null || true)
+            if echo "$vstat" | grep -qi 'vulnerable'; then
+                bad "$vname: $vstat"
+                has_vuln=true
+            elif echo "$vstat" | grep -qi 'not affected'; then
+                ok "$vname: not affected"
+            elif echo "$vstat" | grep -qi 'mitigation'; then
+                ok "$vname: mitigated"
+            else
+                info "$vname: $vstat"
+            fi
+        done
+    else
+        info "CPU vulnerability info not available"
+    fi
+
+    # Check mitigations boot param
+    local cmdline
+    cmdline=$(cat /proc/cmdline 2>/dev/null || true)
+    if echo "$cmdline" | grep -q 'mitigations=off'; then
+        bad "Kernel booted with mitigations=off (all CPU vuln mitigations disabled)"
+    fi
+
+    # --- Network security ---
+    subheader "Network"
+
+    # rp_filter=2 (loose) instead of 1 (strict) — strict breaks NFS/asymmetric routing
+    check_sysctl net.ipv4.conf.all.rp_filter 2 "Reverse path filtering loose (anti-spoofing, NFS-safe)"
+    check_sysctl net.ipv4.conf.default.rp_filter 2 "Reverse path filtering loose (default)"
+    check_sysctl net.ipv4.conf.all.accept_redirects 0 "Reject ICMP redirects"
+    check_sysctl net.ipv4.conf.default.accept_redirects 0 "Reject ICMP redirects (default)"
+    check_sysctl net.ipv6.conf.all.accept_redirects 0 "Reject IPv6 ICMP redirects"
+    check_sysctl net.ipv4.conf.all.send_redirects 0 "Don't send ICMP redirects"
+    check_sysctl net.ipv4.conf.all.accept_source_route 0 "Reject source-routed packets"
+    check_sysctl net.ipv4.conf.default.accept_source_route 0 "Reject source-routed packets (default)"
+    check_sysctl net.ipv4.tcp_syncookies 1 "SYN flood protection"
+    check_sysctl net.ipv4.tcp_rfc1337 1 "TCP TIME-WAIT assassination protection"
+    check_sysctl net.ipv4.icmp_echo_ignore_broadcasts 1 "Ignore broadcast pings"
+
+    # IP forwarding
+    local fwd
+    fwd=$(sysctl -n net.ipv4.ip_forward 2>/dev/null)
+    if [[ "$fwd" == "1" ]]; then
+        info "IP forwarding enabled (OK if router/VM host, otherwise disable)"
+    else
+        ok "IP forwarding: disabled"
+    fi
+
+    # Firewall
+    local fw_active=false
+    if command -v nft &>/dev/null && nft list ruleset 2>/dev/null | grep -q 'chain'; then
+        ok "Firewall: nftables active"
+        fw_active=true
+    elif command -v iptables &>/dev/null && iptables -L 2>/dev/null | grep -qv 'Chain.*policy ACCEPT.*0 references' 2>/dev/null; then
+        local iptables_rules
+        iptables_rules=$(iptables -L 2>/dev/null | grep -c '^[A-Z]' || true)
+        if [[ "$iptables_rules" -gt 3 ]]; then
+            ok "Firewall: iptables has rules"
+            fw_active=true
+        fi
+    fi
+    if ! $fw_active; then
+        warn "No active firewall detected (nftables/iptables)"
+    fi
+
+    # Open ports
+    subheader "Listening Ports"
+
+    if command -v ss &>/dev/null; then
+        local port_count
+        port_count=$(ss -tulpn 2>/dev/null | grep -c 'LISTEN' || true)
+        info "$port_count listening ports (review with: ss -tulpn)"
+        # Flag common dangerous defaults
+        if ss -tulpn 2>/dev/null | grep -qE 'LISTEN.*:3306\b'; then
+            warn "MySQL/MariaDB listening — ensure bound to localhost"
+        fi
+        if ss -tulpn 2>/dev/null | grep -qE 'LISTEN.*:5432\b'; then
+            warn "PostgreSQL listening — ensure bound to localhost"
+        fi
+        if ss -tulpn 2>/dev/null | grep -qE 'LISTEN.*:6379\b'; then
+            warn "Redis listening — ensure bound to localhost"
+        fi
+        if ss -tulpn 2>/dev/null | grep -qE 'LISTEN.*:27017\b'; then
+            warn "MongoDB listening — ensure bound to localhost"
+        fi
+    fi
+
+    # --- Permissions & auth ---
+    subheader "Permissions & Auth"
+
+    # Kernel module loading
+    check_sysctl kernel.modules_disabled 0 "Kernel module loading: enabled (lock down with 1 after boot if paranoid)"
+
+    # /proc hardening
+    if findmnt -n /proc | grep -q hidepid 2>/dev/null; then
+        ok "/proc: hidepid enabled"
+    else
+        info "/proc: hidepid not set (mount with hidepid=2 to hide other users' processes)"
+    fi
+
+    # Key file permissions
+    for f in /etc/shadow /etc/gshadow; do
+        if [[ -f "$f" ]]; then
+            local perms
+            perms=$(stat -c '%a' "$f")
+            if [[ "$perms" == "000" || "$perms" == "640" ]]; then
+                ok "$f permissions: $perms"
+            else
+                bad "$f permissions: $perms (should be 000 or 640)"
+                if $FIX && need_root; then
+                    chmod 640 "$f"
+                    echo -e "    ${GREEN}→ set to 640${NC}"
+                    ((FIXED++)) || true
+                else
+                    $FIX || fix_msg
+                fi
+            fi
+        fi
+    done
+
+    # Empty passwords
+    if [[ -r /etc/shadow ]]; then
+        local empty_pw
+        empty_pw=$(awk -F: '($2 == "" ) { print $1 }' /etc/shadow 2>/dev/null || true)
+        if [[ -n "$empty_pw" ]]; then
+            bad "Accounts with empty passwords: $empty_pw"
+        else
+            ok "No accounts with empty passwords"
+        fi
+    fi
+
+    # Automatic login
+    local autologin_found=false
+    for alconf in /etc/gdm/custom.conf /etc/gdm3/custom.conf /etc/sddm.conf /etc/lightdm/lightdm.conf; do
+        if [[ -f "$alconf" ]] && grep -qi 'autologin' "$alconf" 2>/dev/null; then
+            if grep -qiE '^\s*AutomaticLoginEnable\s*=\s*true|^\s*autologin-user\s*=' "$alconf" 2>/dev/null; then
+                warn "Automatic login enabled in $alconf"
+                autologin_found=true
+            fi
+        fi
+    done
+    $autologin_found || ok "No automatic login detected"
+
+    # Faillock
+    if command -v faillock &>/dev/null && faillock --user "$(whoami)" 2>/dev/null | grep -q Valid; then
+        bad "Account locked by faillock"
+        if $FIX; then
+            faillock --user "$(whoami)" --reset 2>/dev/null
+            echo -e "    ${GREEN}→ cleared${NC}"; ((FIXED++)) || true
+        else
+            fix_msg
+        fi
+    fi
+
+    # SUID/SGID count
+    if [[ $EUID -eq 0 ]]; then
+        local suid_count
+        suid_count=$(find / -xdev \( -perm -4000 -o -perm -2000 \) -type f 2>/dev/null | wc -l || true)
+        info "SUID/SGID binaries: $suid_count (audit with: find / -xdev \\( -perm -4000 -o -perm -2000 \\) -type f -ls)"
+    fi
+
+    # Secure Boot
+    if command -v mokutil &>/dev/null; then
+        local sb_state
+        sb_state=$(mokutil --sb-state 2>/dev/null || true)
+        if echo "$sb_state" | grep -qi 'enabled'; then
+            ok "Secure Boot: enabled"
+        elif echo "$sb_state" | grep -qi 'disabled'; then
+            info "Secure Boot: disabled"
+        fi
+    fi
+
+    # Kernel lockdown
+    local lockdown
+    lockdown=$(cat /sys/kernel/security/lockdown 2>/dev/null || true)
+    if [[ -n "$lockdown" ]]; then
+        local ld_active
+        ld_active=$(echo "$lockdown" | grep -oP '\[\K[^\]]+' || true)
+        if [[ "$ld_active" == "none" ]]; then
+            info "Kernel lockdown: none (integrity or confidentiality hardens further)"
+        else
+            ok "Kernel lockdown: $ld_active"
+        fi
+    fi
+
+    # SSH config
+    subheader "SSH"
+
+    local sshd_conf="/etc/ssh/sshd_config"
+    if [[ -f "$sshd_conf" ]]; then
+        local root_login
+        root_login=$(grep -i '^\s*PermitRootLogin' "$sshd_conf" 2>/dev/null | awk '{print $2}' | tail -1 || true)
+        if [[ "$root_login" == "no" || "$root_login" == "prohibit-password" ]]; then
+            ok "SSH root login: $root_login"
+        elif [[ -n "$root_login" ]]; then
+            warn "SSH root login: $root_login (recommend: prohibit-password or no)"
+        fi
+
+        if grep -qi '^\s*PasswordAuthentication\s*yes' "$sshd_conf" 2>/dev/null; then
+            warn "SSH password auth enabled (prefer key-only)"
+        elif grep -qi '^\s*PasswordAuthentication\s*no' "$sshd_conf" 2>/dev/null; then
+            ok "SSH password auth: disabled"
+        fi
+    else
+        info "No sshd_config found (SSH not installed or non-standard path)"
+    fi
+}
+
+# ============================================================
+# SERVICES / UNNECESSARY DISK ACTIVITY
+# ============================================================
+check_services() {
+    header "Services & Disk Activity"
+
+    # --- Core dumps via systemd ---
+    subheader "Core Dumps"
+
+    local coredump_conf="/etc/systemd/coredump.conf"
+    if [[ -f "$coredump_conf" ]]; then
+        if grep -q '^\s*Storage=none' "$coredump_conf" 2>/dev/null; then
+            ok "systemd coredumps: disabled"
+        else
+            warn "systemd coredumps may write to disk"
+            info "Set Storage=none in /etc/systemd/coredump.conf"
+            if $FIX && need_root; then
+                if grep -q '^\s*Storage=' "$coredump_conf"; then
+                    sed -i 's/^\s*Storage=.*/Storage=none/' "$coredump_conf"
+                else
+                    echo "Storage=none" >> "$coredump_conf"
+                fi
+                echo -e "    ${GREEN}→ disabled coredump storage${NC}"
+                ((FIXED++)) || true
+            else
+                $FIX || fix_msg
+            fi
+        fi
+    fi
+
+    # --- Indexers & heavy I/O services ---
+    subheader "Indexers & Background I/O"
+
+    # man-db timer
+    if systemctl is-enabled man-db.timer &>/dev/null 2>&1; then
+        warn "man-db.timer enabled (periodic heavy disk I/O for manpage indexing)"
+        if $FIX && need_root; then
+            systemctl disable man-db.timer
+            echo -e "    ${GREEN}→ disabled man-db.timer${NC}"
+            ((FIXED++)) || true
+        else
+            $FIX || fix_msg
+        fi
+    else
+        ok "man-db.timer: not active"
+    fi
+
+    # tracker/miner (GNOME file indexer)
+    for svc in tracker-miner-fs-3.service tracker-miner-fs.service; do
+        if systemctl --user is-enabled "$svc" &>/dev/null 2>&1; then
+            warn "$svc enabled (heavy disk I/O for file indexing)"
+            if $FIX; then
+                systemctl --user disable "$svc"
+                systemctl --user mask "$svc"
+                echo -e "    ${GREEN}→ disabled & masked${NC}"
+                ((FIXED++)) || true
+            else
+                fix_msg
+            fi
+        fi
+    done
+
+    # baloo (KDE file indexer)
+    if command -v balooctl &>/dev/null; then
+        if balooctl status 2>/dev/null | grep -qi "running\|indexing"; then
+            warn "Baloo file indexer running (KDE disk I/O)"
+            info "Disable with: balooctl disable"
+        fi
+    fi
+
+    # --- Time sync ---
+    subheader "System Services"
+
+    local time_sync=false
+    for svc in systemd-timesyncd chronyd ntpd; do
+        if systemctl is-active "${svc}.service" &>/dev/null 2>&1; then
+            ok "Time sync: $svc active"
+            time_sync=true
+            break
+        fi
+    done
+    $time_sync || warn "No time synchronization service running"
+
+    # --- NFS server ---
+    subheader "NFS Server"
+
+    if [[ -f /etc/exports ]] && grep -qvE '^\s*#|^\s*$' /etc/exports 2>/dev/null; then
+        local nfs_changed=false
+
+        # NFSv3 must be enabled (Kodi/libnfs needs it)
+        if [[ ! -f /etc/nfs.conf ]] || ! grep -q 'vers3=y' /etc/nfs.conf 2>/dev/null; then
+            bad "NFSv3 not enabled"
+            if $FIX && need_root; then
+                printf '[nfsd]\nvers3=y\nvers4=y\nvers4.1=y\nvers4.2=y\n' > /etc/nfs.conf
+                nfs_changed=true
+                echo -e "    ${GREEN}→ enabled NFSv3+v4${NC}"; ((FIXED++)) || true
+            else
+                $FIX || fix_msg
+            fi
+        else
+            ok "NFSv3 enabled"
+        fi
+
+        for svc in nfs-server rpcbind; do
+            if systemctl is-active "${svc}.service" &>/dev/null 2>&1; then
+                ok "$svc: running"
+            else
+                bad "$svc: not running"
+                if $FIX && need_root; then
+                    systemctl enable --now "${svc}.service"
+                    nfs_changed=true
+                    echo -e "    ${GREEN}→ started ${svc}${NC}"; ((FIXED++)) || true
+                else
+                    $FIX || fix_msg
+                fi
+            fi
+        done
+
+        # Check export bind mounts
+        while IFS= read -r line; do
+            [[ -z "$line" || "$line" =~ ^[[:space:]]*# ]] && continue
+            local epath=${line%% *}
+            if grep -qE "\s${epath}\s" /etc/fstab 2>/dev/null && ! findmnt -n "$epath" &>/dev/null; then
+                bad "$epath: bind mount not active"
+                if $FIX && need_root; then
+                    mount "$epath" 2>/dev/null && { nfs_changed=true; echo -e "    ${GREEN}→ mounted${NC}"; ((FIXED++)) || true; } \
+                        || echo -e "    ${RED}→ mount failed${NC}"
+                else
+                    $FIX || fix_msg
+                fi
+            elif [[ -d "$epath" ]]; then
+                ok "$epath: mounted"
+            fi
+        done < /etc/exports
+
+        if $nfs_changed && [[ $EUID -eq 0 ]]; then
+            systemctl restart nfs-server 2>/dev/null
+            exportfs -r 2>/dev/null
+        fi
+    fi
+
+    # --- Unnecessary services check ---
+    local suspicious_services=(
+        "bluetooth.service"
+        "cups.service"
+        "avahi-daemon.service"
+        "ModemManager.service"
+    )
+    for svc in "${suspicious_services[@]}"; do
+        if systemctl is-active "$svc" &>/dev/null 2>&1; then
+            info "$svc is running (disable if unused)"
+        fi
+    done
+
+    # --- Automatic updates that cause disk I/O ---
+    for svc in packagekit.service unattended-upgrades.service; do
+        if systemctl is-active "$svc" &>/dev/null 2>&1; then
+            info "$svc running (disk I/O for background updates)"
+        fi
+    done
+
+    # --- Earlyoom / systemd-oomd ---
+    local oom_active=false
+    for svc in earlyoom systemd-oomd; do
+        if systemctl is-active "${svc}.service" &>/dev/null 2>&1; then
+            ok "OOM killer: $svc active"
+            oom_active=true
+            break
+        fi
+    done
+    $oom_active || info "No proactive OOM killer (consider earlyoom or systemd-oomd)"
+}
+
+# ============================================================
+# MAIN
+# ============================================================
+echo -e "${BOLD}${CYAN}syscheck${NC} — Linux system sanity checkup"
+if $FIX; then
+    mode_extra=""
+    $HARDENED && mode_extra=" + HARDENED"
+    echo -e "${RED}Mode: FIX${mode_extra} (applying changes)${NC}"
+else
+    echo -e "${YELLOW}Mode: DRY-RUN (use --fix to apply)${NC}"
+    $HARDENED && echo -e "${CYAN}Hardened mode: aggressive security checks included${NC}"
+fi
+echo ""
+
+case "$CATEGORY" in
+    all)       check_disk; check_perf; check_security; check_services ;;
+    disk)      check_disk ;;
+    perf)      check_perf ;;
+    security)  check_security ;;
+    services)  check_services ;;
+    *)         echo "Unknown category: $CATEGORY"; usage ;;
+esac
+
+# --- Summary ---
+echo ""
+echo -e "${BOLD}━━━ Summary ━━━${NC}"
+echo -e "  ${GREEN}✓ OK:${NC}       $OK_COUNT"
+echo -e "  ${YELLOW}⚠ Issues:${NC}   $ISSUES"
+if $FIX; then
+    echo -e "  ${GREEN}→ Fixed:${NC}    $FIXED"
+fi
+if [[ $SKIPPED -gt 0 ]]; then
+    echo -e "  ${YELLOW}⏭ Skipped:${NC}  $SKIPPED"
+fi
+
+if [[ $ISSUES -eq 0 ]]; then
+    echo -e "\n${GREEN}${BOLD}System looks good.${NC}"
+elif ! $FIX; then
+    echo -e "\nRun ${BOLD}syscheck --fix${NC} (as root) to apply fixes."
+fi

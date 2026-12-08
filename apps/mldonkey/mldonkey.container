@@ -1,0 +1,14 @@
+[Unit]
+Description=MLDonkey multi-network P2P client
+
+[Container]
+Image=docker.io/carlonluca/mldonkey:latest
+ContainerName=mldonkey
+AutoUpdate=registry
+PublishPort=4001:4001
+PublishPort=4080:4080
+PublishPort=4081:4081
+Volume=%h/env/apps/mldonkey/config:/var/lib/mldonkey
+
+[Install]
+WantedBy=default.target

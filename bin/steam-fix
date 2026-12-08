@@ -1,0 +1,607 @@
+#!/usr/bin/env bash
+set -e
+
+# steam-fix: diagnose and fix Steam Remote Play input issues on Gentoo (Flatpak)
+
+STEAM_APP="com.valvesoftware.Steam"
+FIX=false
+
+if [ "${1:-}" = "--fix" ]; then
+  FIX=true
+fi
+
+supports_color=false
+supports_emoji=false
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && command -v tput >/dev/null 2>&1; then
+  if [ "$(tput colors 2>/dev/null || echo 0)" -ge 8 ]; then
+    supports_color=true
+  fi
+fi
+if [ -t 1 ]; then
+  case "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" in
+    *UTF-8*|*utf8*) supports_emoji=true ;;
+  esac
+fi
+
+if [ "$supports_color" = true ]; then
+  C_RESET='\033[0m'
+  C_GREEN='\033[32;1m'
+  C_YELLOW='\033[33;1m'
+  C_RED='\033[31;1m'
+  C_CYAN='\033[36;1m'
+  C_BOLD='\033[1m'
+else
+  C_RESET=''
+  C_GREEN=''
+  C_YELLOW=''
+  C_RED=''
+  C_CYAN=''
+  C_BOLD=''
+fi
+
+if [ "$supports_emoji" = true ]; then
+  P_OK='✅'
+  P_WARN='⚠️ '
+  P_FAIL='❌'
+  P_HEAD='🎮'
+  P_FIX='🔧'
+else
+  P_OK='[OK]'
+  P_WARN='[WARN]'
+  P_FAIL='[FAIL]'
+  P_HEAD='[STEAM]'
+  P_FIX='[FIX]'
+fi
+
+ok()   { printf "%b%s%b %s\n" "$C_GREEN"  "$P_OK"   "$C_RESET" "$1"; }
+warn() { printf "%b%s%b %s\n" "$C_YELLOW" "$P_WARN" "$C_RESET" "$1"; }
+fail() { printf "%b%s%b %s\n" "$C_RED"    "$P_FAIL" "$C_RESET" "$1"; }
+fix()  { printf "%b%s%b %s\n" "$C_CYAN"   "$P_FIX"  "$C_RESET" "$1"; }
+head_msg() { printf "\n%b%s %s%b\n" "$C_BOLD" "$P_HEAD" "$1" "$C_RESET"; }
+
+ISSUES=0
+FIXED=0
+
+# Pre-authenticate sudo if --fix so it doesn't fail silently later
+if [ "$FIX" = true ]; then
+  echo "Some fixes need root. Authenticating sudo..."
+  sudo -v || { echo "sudo auth failed — run fixes manually"; FIX=false; }
+fi
+
+# ── Steam installation ──────────────────────────────────────────────
+
+head_msg "Steam Installation"
+
+if command -v flatpak >/dev/null 2>&1; then
+  if flatpak list --app 2>/dev/null | grep -q "$STEAM_APP"; then
+    ok "Steam installed via Flatpak"
+  else
+    fail "Steam Flatpak not installed"
+    echo "  install: flatpak install flathub $STEAM_APP"
+    exit 1
+  fi
+else
+  fail "Flatpak not installed"
+  echo "  install: emerge --ask sys-apps/flatpak"
+  exit 1
+fi
+
+# ── Kernel: uinput module ───────────────────────────────────────────
+
+head_msg "Kernel / Modules"
+
+if [ -e /dev/uinput ]; then
+  ok "/dev/uinput exists"
+else
+  ISSUES=$((ISSUES + 1))
+  fail "/dev/uinput missing"
+  if [ "$FIX" = true ]; then
+    if modprobe uinput 2>/dev/null; then
+      fix "loaded uinput module"
+      FIXED=$((FIXED + 1))
+    else
+      echo "  fix (as root): modprobe uinput"
+      echo "  persist: echo uinput > /etc/modules-load.d/uinput.conf"
+    fi
+  else
+    echo "  fix: modprobe uinput"
+    echo "  persist: echo uinput > /etc/modules-load.d/uinput.conf"
+  fi
+fi
+
+if lsmod | grep -q '^uinput'; then
+  ok "uinput module loaded"
+else
+  if [ -c /dev/uinput ]; then
+    ok "uinput built into kernel"
+  else
+    ISSUES=$((ISSUES + 1))
+    fail "uinput module not loaded"
+    echo "  fix: modprobe uinput"
+  fi
+fi
+
+if lsmod | grep -q '^joydev'; then
+  ok "joydev module loaded"
+else
+  ISSUES=$((ISSUES + 1))
+  fail "joydev module not loaded (joystick device support)"
+  if [ "$FIX" = true ]; then
+    if modprobe joydev 2>/dev/null; then
+      fix "loaded joydev module"
+      FIXED=$((FIXED + 1))
+    else
+      echo "  fix (as root): modprobe joydev"
+    fi
+  else
+    echo "  fix: modprobe joydev"
+  fi
+fi
+
+# Boot persistence for input modules
+for mod in uinput joydev; do
+  if [ -f "/etc/modules-load.d/${mod}.conf" ] && grep -q "^${mod}$" "/etc/modules-load.d/${mod}.conf" 2>/dev/null; then
+    ok "$mod loads at boot"
+  elif grep -rq "^${mod}$" /etc/modules-load.d/ 2>/dev/null; then
+    ok "$mod loads at boot"
+  else
+    ISSUES=$((ISSUES + 1))
+    warn "$mod not in modules-load.d — may not survive reboot"
+    if [ "$FIX" = true ]; then
+      sudo mkdir -p /etc/modules-load.d 2>/dev/null
+      echo "$mod" | sudo tee "/etc/modules-load.d/${mod}.conf" >/dev/null 2>&1 \
+        && { fix "added $mod to modules-load.d"; FIXED=$((FIXED + 1)); } \
+        || echo "  fix (as root): echo $mod > /etc/modules-load.d/${mod}.conf"
+    else
+      echo "  fix: echo $mod | sudo tee /etc/modules-load.d/${mod}.conf"
+    fi
+  fi
+done
+
+# Check kernel config
+uinput_config=""
+if [ -f /proc/config.gz ]; then
+  uinput_config="$(zgrep -h CONFIG_INPUT_UINPUT /proc/config.gz 2>/dev/null || true)"
+elif [ -f /usr/src/linux/.config ]; then
+  uinput_config="$(grep -h CONFIG_INPUT_UINPUT /usr/src/linux/.config 2>/dev/null || true)"
+fi
+case "$uinput_config" in
+  *=y) ok "CONFIG_INPUT_UINPUT=y (built-in)" ;;
+  *=m) ok "CONFIG_INPUT_UINPUT=m (module)" ;;
+  *)   warn "can't verify CONFIG_INPUT_UINPUT in kernel config" ;;
+esac
+
+# Check for HID Steam controller support
+hid_steam_config=""
+if [ -f /proc/config.gz ]; then
+  hid_steam_config="$(zgrep -h CONFIG_HID_STEAM /proc/config.gz 2>/dev/null || true)"
+elif [ -f /usr/src/linux/.config ]; then
+  hid_steam_config="$(grep -h CONFIG_HID_STEAM /usr/src/linux/.config 2>/dev/null || true)"
+fi
+case "$hid_steam_config" in
+  *=y|*=m) ok "CONFIG_HID_STEAM enabled" ;;
+  *) warn "CONFIG_HID_STEAM not set — Steam Controller hardware support unavailable" ;;
+esac
+
+# xpad blacklist — prevents double input when Steam Input is active
+# ponytail: kernel xpad + Steam Input = double-mapped controller. Blacklist xpad, let Steam handle it.
+head_msg "Controller Driver Conflicts"
+
+xpad_blacklisted=false
+if grep -rq 'blacklist xpad' /etc/modprobe.d/ 2>/dev/null; then
+  xpad_blacklisted=true
+  ok "xpad kernel driver blacklisted (Steam Input handles controllers)"
+elif lsmod | grep -q '^xpad'; then
+  ISSUES=$((ISSUES + 1))
+  warn "xpad kernel driver loaded — causes double input with Steam Input"
+  if [ "$FIX" = true ]; then
+    sudo mkdir -p /etc/modprobe.d 2>/dev/null
+    echo "blacklist xpad" | sudo tee /etc/modprobe.d/99-steam-controller.conf >/dev/null 2>&1 \
+      && { fix "blacklisted xpad in modprobe.d"; FIXED=$((FIXED + 1)); } \
+      || echo "  fix (as root): mkdir -p /etc/modprobe.d && echo 'blacklist xpad' > /etc/modprobe.d/99-steam-controller.conf"
+    echo "  note: rmmod xpad to unload now, or reboot"
+  else
+    echo "  fix: echo 'blacklist xpad' | sudo tee /etc/modprobe.d/99-steam-controller.conf"
+    echo "  then: sudo rmmod xpad (or reboot)"
+  fi
+else
+  # Not loaded and not blacklisted — suggest blacklisting proactively
+  if grep -rq 'blacklist xpad' /etc/modprobe.d/ 2>/dev/null; then
+    ok "xpad blacklisted"
+  else
+    warn "xpad not blacklisted — may load when controller plugged in, causing double input"
+    if [ "$FIX" = true ]; then
+      sudo mkdir -p /etc/modprobe.d \
+        && echo "blacklist xpad" | sudo tee /etc/modprobe.d/99-steam-controller.conf >/dev/null \
+        && { fix "blacklisted xpad in modprobe.d"; FIXED=$((FIXED + 1)); } \
+        || echo "  fix (as root): mkdir -p /etc/modprobe.d && echo 'blacklist xpad' > /etc/modprobe.d/99-steam-controller.conf"
+    else
+      echo "  fix: sudo mkdir -p /etc/modprobe.d && echo 'blacklist xpad' | sudo tee /etc/modprobe.d/99-steam-controller.conf"
+    fi
+  fi
+fi
+
+# ── /dev/uinput permissions ─────────────────────────────────────────
+
+head_msg "Device Permissions"
+
+if [ -c /dev/uinput ]; then
+  uinput_perms="$(stat -c '%a' /dev/uinput 2>/dev/null)"
+  uinput_group="$(stat -c '%G' /dev/uinput 2>/dev/null)"
+  user="$(whoami)"
+
+  # Check if current user can write to uinput
+  if [ -w /dev/uinput ]; then
+    ok "/dev/uinput writable by $user"
+  else
+    ISSUES=$((ISSUES + 1))
+    fail "/dev/uinput not writable by $user (mode=$uinput_perms group=$uinput_group)"
+    echo "  fix: add udev rule or ACL"
+    echo "  udev: echo 'KERNEL==\"uinput\", SUBSYSTEM==\"misc\", MODE=\"0660\", GROUP=\"input\"' > /etc/udev/rules.d/99-steam-uinput.rules"
+    echo "  then: udevadm control --reload-rules && udevadm trigger /dev/uinput"
+  fi
+
+  # Check udev rule exists
+  if grep -rq 'uinput' /etc/udev/rules.d/ /usr/lib/udev/rules.d/ 2>/dev/null; then
+    rule_file="$(grep -rl 'uinput' /etc/udev/rules.d/ /usr/lib/udev/rules.d/ 2>/dev/null | head -1)"
+    ok "uinput udev rule found: $rule_file"
+  else
+    ISSUES=$((ISSUES + 1))
+    warn "no uinput udev rule found"
+  fi
+fi
+
+# hidraw access — DualShock, DualSense, Switch Pro, 8BitDo etc need this
+# ponytail: only check controller-tagged hidraw, not system HID devices (keyboard etc)
+if grep -rq 'SUBSYSTEM=="hidraw"' /usr/lib/udev/rules.d/60-game-input.rules 2>/dev/null \
+   || grep -rq 'SUBSYSTEM=="hidraw"' /etc/udev/rules.d/ 2>/dev/null; then
+  ok "udev rules grant uaccess to controller hidraw devices"
+else
+  ISSUES=$((ISSUES + 1))
+  warn "no udev rules for hidraw controller access — DualShock/Switch Pro etc may not work"
+  echo "  60-game-input.rules should contain hidraw uaccess rules"
+fi
+
+# ── User groups ─────────────────────────────────────────────────────
+
+head_msg "User Groups"
+
+user="$(whoami)"
+for grp in input video render; do
+  if id -nG "$user" | grep -qw "$grp"; then
+    ok "$user in group: $grp"
+  else
+    ISSUES=$((ISSUES + 1))
+    fail "$user not in group: $grp"
+    if [ "$FIX" = true ]; then
+      echo "  fix (as root): usermod -aG $grp $user  (then re-login)"
+    else
+      echo "  fix: sudo usermod -aG $grp $user  (then re-login)"
+    fi
+  fi
+done
+
+# ── Flatpak permissions ─────────────────────────────────────────────
+
+head_msg "Flatpak Permissions"
+
+perms="$(flatpak info --show-permissions "$STEAM_APP" 2>/dev/null || true)"
+
+# Device access
+if echo "$perms" | grep -q 'devices=.*all'; then
+  ok "Flatpak: devices=all"
+elif echo "$perms" | grep -q 'devices=.*input'; then
+  ok "Flatpak: devices includes input"
+else
+  ISSUES=$((ISSUES + 1))
+  fail "Flatpak: no device access for input"
+  if [ "$FIX" = true ]; then
+    flatpak override --user "$STEAM_APP" --device=all
+    fix "granted devices=all"
+    FIXED=$((FIXED + 1))
+  else
+    echo "  fix: flatpak override --user $STEAM_APP --device=all"
+  fi
+fi
+
+# Socket access (need X11 or Wayland for input forwarding)
+if echo "$perms" | grep -q 'sockets=.*x11'; then
+  ok "Flatpak: X11 socket"
+else
+  warn "Flatpak: no X11 socket (may need for input)"
+fi
+
+if echo "$perms" | grep -q 'sockets=.*wayland'; then
+  ok "Flatpak: Wayland socket"
+else
+  warn "Flatpak: no Wayland socket"
+fi
+
+# Network (Remote Play needs network)
+if echo "$perms" | grep -q 'shared=.*network'; then
+  ok "Flatpak: network shared"
+else
+  ISSUES=$((ISSUES + 1))
+  fail "Flatpak: no network access"
+  echo "  fix: flatpak override --user $STEAM_APP --share=network"
+fi
+
+# Bluetooth feature (wireless controllers)
+if echo "$perms" | grep -q 'features=.*bluetooth'; then
+  ok "Flatpak: bluetooth feature enabled"
+else
+  ISSUES=$((ISSUES + 1))
+  warn "Flatpak: no bluetooth — wireless controllers won't work"
+  if [ "$FIX" = true ]; then
+    flatpak override --user "$STEAM_APP" --allow=bluetooth 2>/dev/null \
+      && { fix "enabled bluetooth feature"; FIXED=$((FIXED + 1)); } \
+      || echo "  fix: flatpak override --user $STEAM_APP --allow=bluetooth"
+  else
+    echo "  fix: flatpak override --user $STEAM_APP --allow=bluetooth"
+  fi
+fi
+
+# /run/udev access (device hotplug detection inside sandbox)
+if echo "$perms" | grep -q '/run/udev'; then
+  ok "Flatpak: /run/udev accessible (device hotplug)"
+else
+  ISSUES=$((ISSUES + 1))
+  warn "Flatpak: no /run/udev access — controller hotplug won't work in sandbox"
+  if [ "$FIX" = true ]; then
+    flatpak override --user "$STEAM_APP" --filesystem=/run/udev:ro 2>/dev/null \
+      && { fix "granted /run/udev:ro access"; FIXED=$((FIXED + 1)); } \
+      || echo "  fix: flatpak override --user $STEAM_APP --filesystem=/run/udev:ro"
+  else
+    echo "  fix: flatpak override --user $STEAM_APP --filesystem=/run/udev:ro"
+  fi
+fi
+
+# Check user overrides
+user_overrides="$(flatpak override --user --show "$STEAM_APP" 2>/dev/null || true)"
+if [ -n "$user_overrides" ]; then
+  printf "  user overrides:\n"
+  echo "$user_overrides" | sed 's/^/    /'
+fi
+
+# ── Sandbox uinput visibility ───────────────────────────────────────
+
+head_msg "Sandbox Device Visibility"
+
+# Check uinput exists AND is writable inside the sandbox (Steam must CREATE virtual controllers)
+if flatpak run --command=test "$STEAM_APP" -w /dev/uinput 2>/dev/null; then
+  ok "/dev/uinput writable inside Flatpak sandbox"
+elif flatpak run --command=test "$STEAM_APP" -c /dev/uinput 2>/dev/null; then
+  ISSUES=$((ISSUES + 1))
+  fail "/dev/uinput visible but NOT writable inside sandbox — Steam can't create virtual controllers"
+  echo "  fix: flatpak override --user $STEAM_APP --device=all"
+  echo "  also check: udev uaccess rule for uinput"
+elif flatpak run --command=test "$STEAM_APP" -e /dev/uinput 2>/dev/null; then
+  ISSUES=$((ISSUES + 1))
+  warn "/dev/uinput exists in sandbox but not char device"
+else
+  ISSUES=$((ISSUES + 1))
+  fail "/dev/uinput not visible inside Flatpak sandbox"
+  echo "  fix: flatpak override --user $STEAM_APP --device=all"
+fi
+
+# ── Display server ──────────────────────────────────────────────────
+
+head_msg "Display Server"
+
+session_type="${XDG_SESSION_TYPE:-unknown}"
+case "$session_type" in
+  wayland)
+    ok "session: Wayland"
+    if [ -n "${DISPLAY:-}" ]; then
+      ok "XWayland available (DISPLAY=$DISPLAY)"
+    else
+      warn "no DISPLAY set — XWayland may not be running"
+      echo "  Steam Remote Play works better with XWayland available"
+    fi
+    ;;
+  x11)
+    ok "session: X11"
+    ;;
+  *)
+    warn "session type: $session_type"
+    ;;
+esac
+
+# ── Desktop portal ──────────────────────────────────────────────────
+
+head_msg "XDG Desktop Portal"
+
+# pgrep -x fails here — binary name is truncated to "xdg-desktop-por"
+if pgrep -f xdg-desktop-portal >/dev/null 2>&1; then
+  ok "xdg-desktop-portal running"
+else
+  ISSUES=$((ISSUES + 1))
+  warn "xdg-desktop-portal not running"
+  echo "  some input methods need portal — check: emerge xdg-desktop-portal xdg-desktop-portal-gtk"
+  echo "  or for GNOME: xdg-desktop-portal-gnome"
+  echo "  start: systemctl --user start xdg-desktop-portal"
+fi
+
+# Check for backend
+portal_backend=""
+for backend in gnome gtk wlr kde; do
+  if pgrep -f "xdg-desktop-portal-$backend" >/dev/null 2>&1; then
+    portal_backend="$backend"
+    break
+  fi
+done
+if [ -n "$portal_backend" ]; then
+  ok "portal backend: $portal_backend"
+elif pgrep -f xdg-desktop-portal >/dev/null 2>&1; then
+  warn "no portal backend detected"
+fi
+
+# ── GNOME Portal Auto-Grant (device + screencast sharing) ────────────
+
+head_msg "GNOME Portal Permissions"
+
+# GNOME shows "share this device/screen?" dialogs via xdg-desktop-portal.
+# Pre-granting permissions in the flatpak permission store suppresses these.
+
+if [ "$portal_backend" = "gnome" ] || pgrep -f xdg-desktop-portal-gnome >/dev/null 2>&1; then
+
+  # Device sharing (controllers, USB devices)
+  steam_devices="$(flatpak permission-list 2>/dev/null | grep '^devices' | grep "$STEAM_APP" || true)"
+  if [ -n "$steam_devices" ]; then
+    ok "Steam has device permissions in portal store"
+  else
+    ISSUES=$((ISSUES + 1))
+    warn "Steam has no device permission — GNOME will prompt to share controllers"
+    if [ "$FIX" = true ]; then
+      flatpak permission-set devices usb "$STEAM_APP" yes 2>/dev/null \
+        && { fix "granted USB device permission"; FIXED=$((FIXED + 1)); } \
+        || warn "could not set device permission"
+      flatpak permission-set devices all "$STEAM_APP" yes 2>/dev/null \
+        && fix "granted all-device permission" \
+        || warn "could not set all-device permission"
+    else
+      echo "  fix: flatpak permission-set devices usb $STEAM_APP yes"
+      echo "       flatpak permission-set devices all $STEAM_APP yes"
+    fi
+  fi
+
+  # RemoteDesktop portal override — prevents GNOME "Allow Remote Interaction" dialog
+  # Steam handles its own streaming; the GNOME RemoteDesktop portal just gets in the way
+  portal_conf="${HOME}/.config/xdg-desktop-portal/portals.conf"
+  if [ -f "$portal_conf" ] && grep -q 'RemoteDesktop=none' "$portal_conf" 2>/dev/null; then
+    ok "RemoteDesktop portal disabled (no sharing prompt)"
+  else
+    ISSUES=$((ISSUES + 1))
+    warn "GNOME RemoteDesktop portal active — will show 'Allow Remote Interaction' dialog"
+    if [ "$FIX" = true ]; then
+      mkdir -p "$(dirname "$portal_conf")"
+      if [ -f "$portal_conf" ]; then
+        # Add the override if config exists but doesn't have it
+        if ! grep -q 'RemoteDesktop' "$portal_conf" 2>/dev/null; then
+          sed -i '/^\[preferred\]/a org.freedesktop.impl.portal.RemoteDesktop=none' "$portal_conf"
+        else
+          sed -i 's/org.freedesktop.impl.portal.RemoteDesktop=.*/org.freedesktop.impl.portal.RemoteDesktop=none/' "$portal_conf"
+        fi
+      else
+        printf '[preferred]\ndefault=gnome\norg.freedesktop.impl.portal.RemoteDesktop=none\n' > "$portal_conf"
+      fi
+      fix "disabled RemoteDesktop portal in $portal_conf"
+      echo "  restart portals: systemctl --user restart xdg-desktop-portal-gnome xdg-desktop-portal"
+      FIXED=$((FIXED + 1))
+    else
+      echo "  fix: set org.freedesktop.impl.portal.RemoteDesktop=none in $portal_conf"
+    fi
+  fi
+
+else
+  ok "not GNOME — no sharing prompts to suppress"
+fi
+
+# ── Audio (PipeWire) ────────────────────────────────────────────────
+
+head_msg "Audio Streaming"
+
+if pgrep -x pipewire >/dev/null 2>&1; then
+  ok "PipeWire running"
+else
+  warn "PipeWire not running — Remote Play audio may not work"
+fi
+
+if pgrep -x pipewire-pulse >/dev/null 2>&1; then
+  ok "PipeWire-Pulse bridge running"
+elif pgrep -x pulseaudio >/dev/null 2>&1; then
+  ok "PulseAudio running"
+else
+  warn "no PulseAudio/PipeWire-Pulse — Steam audio may fail"
+fi
+
+# ── Network / Firewall ──────────────────────────────────────────────
+
+head_msg "Network (Remote Play)"
+
+# Steam Remote Play ports: UDP 27031-27036 (discovery+streaming), TCP 27036-27037
+steam_ports_ok=true
+
+if ss -tulnp 2>/dev/null | grep -q ':27036'; then
+  ok "Steam listening on port 27036"
+else
+  warn "Steam not listening on 27036 (is Steam running?)"
+fi
+
+# Check for firewall rules that might block
+has_firewall=false
+if command -v iptables >/dev/null 2>&1; then
+  rules="$(iptables -L INPUT -n 2>/dev/null || true)"
+  if echo "$rules" | grep -qE 'DROP|REJECT'; then
+    has_firewall=true
+    if echo "$rules" | grep -qE '2703[1-7].*ACCEPT'; then
+      ok "iptables: Steam ports allowed"
+    else
+      ISSUES=$((ISSUES + 1))
+      warn "iptables has DROP/REJECT rules — Steam ports 27031-27037 may be blocked"
+      echo "  fix: iptables -A INPUT -p udp --dport 27031:27036 -j ACCEPT"
+      echo "       iptables -A INPUT -p tcp --dport 27036:27037 -j ACCEPT"
+    fi
+  fi
+fi
+
+if command -v nft >/dev/null 2>&1; then
+  nft_rules="$(nft list ruleset 2>/dev/null || true)"
+  if echo "$nft_rules" | grep -qE 'drop|reject'; then
+    has_firewall=true
+    warn "nftables has drop/reject rules — verify Steam ports 27031-27037 are open"
+  fi
+fi
+
+if [ "$has_firewall" = false ]; then
+  ok "no firewall rules detected"
+fi
+
+# ── Gentoo-specific packages ────────────────────────────────────────
+
+head_msg "Gentoo Packages"
+
+check_pkg() {
+  pkg="$1"
+  desc="$2"
+  # Check if installed via portage
+  if ls /var/db/pkg/$pkg* >/dev/null 2>&1; then
+    installed="$(ls -d /var/db/pkg/$pkg* 2>/dev/null | head -1 | xargs basename)"
+    ok "$installed ($desc)"
+  else
+    warn "$pkg not installed ($desc)"
+  fi
+}
+
+check_pkg "sys-apps/flatpak"              "Flatpak runtime"
+check_pkg "dev-libs/libevdev"             "input device library"
+check_pkg "x11-libs/libXtst"              "X11 input testing (XTest)"
+check_pkg "media-video/pipewire"          "audio/video streaming"
+check_pkg "sys-apps/xdg-desktop-portal"   "desktop integration portal"
+check_pkg "x11-libs/libdrm"               "direct rendering"
+check_pkg "media-libs/mesa"               "OpenGL/Vulkan"
+check_pkg "media-libs/vulkan-loader"      "Vulkan ICD loader"
+
+# ── Summary ─────────────────────────────────────────────────────────
+
+head_msg "Summary"
+
+if [ "$ISSUES" -eq 0 ]; then
+  ok "all checks passed — if input still broken, issue is likely client-side"
+  echo ""
+  echo "  client-side troubleshooting:"
+  echo "    - restart Steam on both host and client"
+  echo "    - in Steam > Settings > Remote Play > Advanced, try toggling hardware encoding"
+  echo "    - on client: check controller/input settings in Steam"
+  echo "    - try wired connection between host and client"
+else
+  echo ""
+  printf "  %b%d issue(s) found%b" "$C_RED" "$ISSUES" "$C_RESET"
+  if [ "$FIXED" -gt 0 ]; then
+    printf ", %b%d fixed%b" "$C_GREEN" "$FIXED" "$C_RESET"
+  fi
+  echo ""
+  if [ "$FIX" = false ] && [ "$ISSUES" -gt "$FIXED" ]; then
+    echo "  run with --fix to auto-fix what's possible"
+  fi
+fi

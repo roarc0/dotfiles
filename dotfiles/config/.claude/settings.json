@@ -8,6 +8,7 @@
     "commit": "",
     "pr": ""
   },
+  "model": "opus[1m]",
   "hooks": {
     "Stop": [
       {
@@ -98,6 +99,5 @@
   "effortLevel": "medium",
   "prefersReducedMotion": true,
   "skipDangerousModePermissionPrompt": true,
-  "terminalProgressBarEnabled": false,
-  "model": "opus[1m]"
+  "terminalProgressBarEnabled": false
 }

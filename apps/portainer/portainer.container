@@ -1,0 +1,14 @@
+[Unit]
+Description=Portainer container management UI
+
+[Container]
+Image=docker.io/portainer/portainer-ce:latest
+ContainerName=portainer
+AutoUpdate=registry
+PublishPort=9443:9443
+SecurityLabelDisable=true
+PodmanArgs=--privileged
+Volume=/run/podman/podman.sock:/var/run/docker.sock:Z
+
+[Install]
+WantedBy=default.target

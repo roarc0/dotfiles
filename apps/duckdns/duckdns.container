@@ -1,0 +1,12 @@
+[Unit]
+Description=DuckDNS dynamic DNS updater
+
+[Container]
+Image=lscr.io/linuxserver/duckdns:latest
+ContainerName=duckdns
+AutoUpdate=registry
+Environment=SUBDOMAINS=roarc
+Environment=TOKEN=${DUCKDNS_TOKEN}
+
+[Install]
+WantedBy=default.target

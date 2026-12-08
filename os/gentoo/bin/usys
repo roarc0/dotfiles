@@ -10,6 +10,9 @@ dispatch-conf
 pwck
 grpck
 emaint all -f
+chown -R root:root /etc/portage/gnupg
+chmod 700 /etc/portage/gnupg
+getuto
 update-ca-certificates
 eclean-dist -d
 emerge --depclean -av
