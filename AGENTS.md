@@ -1,5 +1,9 @@
 # Working on this repository
 
+The objective is to collect reproducible settings, configuration, and scripts
+that keep Linux/Unix machines well organized, secure, and performant, with
+services exposed clearly, securely, and reliably.
+
 - Keep complexity down. Prefer the smallest complete solution, existing patterns,
   and standard tools. Avoid unnecessary abstractions, dependencies, options, and
   speculative features; remove redundant code when it is safe to do so.
