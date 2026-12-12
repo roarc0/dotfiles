@@ -126,6 +126,12 @@ own check function. These diagnostics are also included in the full report and
 remain read-only even with `--fix`; existing SSD checks and repairs are unchanged.
 Run `python3 setup/test-syscheck.py` to test the diagnostics with mock managers.
 
+Storage diagnostics distinguish absent devices and missing read permissions from
+discard misconfiguration. Faillock checks count valid failure records, not table
+headings; records alone do not prove a current lockout. `--fix` keeps its existing
+reset behavior for the effective account shown in the report, but skips empty
+tallies. Test these cases with `python3 setup/test-syscheck-detection.py`.
+
 App Quadlets use `Restart=on-failure` with a five-second delay and at most five
 starts within a minute. Apply edits with `systemctl --user daemon-reload`;
 services stopped intentionally stay stopped, and repeated failures hit the

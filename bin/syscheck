@@ -167,6 +167,49 @@ get_root_disk() {
 # ============================================================
 # DISK / SSD WEAR REDUCTION
 # ============================================================
+check_encrypted_discards() {
+    local devices device type table backing
+    command -v dmsetup >/dev/null && command -v lsblk >/dev/null || return 0
+    if ! devices=$(lsblk --raw --noheadings --paths --output NAME,TYPE 2>/dev/null); then
+        info "Cannot inspect encrypted block devices"
+        return
+    fi
+    while read -r device type; do
+        [[ "$type" == crypt ]] || continue
+        printf -v device '%b' "$device"
+        backing=$(lsblk --inverse --raw --noheadings --bytes --output TYPE,DISC-MAX "$device" 2>/dev/null) || backing=
+        if awk '$1 == "disk" {seen=1; if ($2 > 0) supported=1} END {exit !(seen && !supported)}' <<< "$backing"; then
+            info "$device: backing disk does not support discard"
+            continue
+        fi
+        if ! table=$(dmsetup table "$device" 2>/dev/null); then
+            info "$device: cannot read discard configuration (try as root)"
+        elif grep -qw allow_discards <<< "$table"; then
+            ok "$device: encrypted mapping permits discard"
+        else
+            warn "$device: encrypted mapping blocks discard"
+            info "Review discard policy for this encrypted device before enabling it"
+        fi
+    done <<< "$devices"
+}
+
+check_lvm_discards() {
+    local volumes config
+    command -v lvs >/dev/null || return 0
+    if ! volumes=$(lvs --noheadings -o lv_name 2>/dev/null); then
+        info "Cannot inspect LVM volumes (try as root)"
+        return
+    fi
+    [[ -n "${volumes//[[:space:]]/}" ]] || return 0
+    if ! config=$(lvmconfig --type full devices/issue_discards 2>/dev/null); then
+        info "Cannot read effective LVM discard configuration"
+    elif grep -qE '^[[:space:]]*issue_discards[[:space:]]*=[[:space:]]*1[[:space:]]*$' <<< "$config"; then
+        ok "LVM: issue_discards = 1"
+    else
+        warn "LVM: issue_discards not enabled (discard when freeing logical-volume space)"
+    fi
+}
+
 check_disk() {
     header "Disk / SSD Wear Reduction"
 
@@ -255,31 +298,8 @@ check_disk() {
         done < <(lsblk -ndo NAME,DISC-GRAN,DISC-MAX 2>/dev/null)
     fi
 
-    # Check LUKS allow_discards
-    if command -v dmsetup &>/dev/null; then
-        local luks_found=false
-        while IFS= read -r line; do
-            [[ -z "$line" ]] && continue
-            luks_found=true
-            local dm_name
-            dm_name=$(echo "$line" | awk -F: '{print $1}')
-            if dmsetup table "$dm_name" 2>/dev/null | grep -q allow_discards; then
-                ok "LUKS $dm_name: allow_discards enabled"
-            else
-                warn "LUKS $dm_name: allow_discards not set (TRIM blocked)"
-                info "Add 'discard' to /etc/crypttab options"
-            fi
-        done < <(dmsetup ls --target crypt 2>/dev/null | awk '{print $1}')
-    fi
-
-    # LVM discard
-    if [[ -f /etc/lvm/lvm.conf ]]; then
-        if grep -q '^\s*issue_discards\s*=\s*1' /etc/lvm/lvm.conf 2>/dev/null; then
-            ok "LVM: issue_discards = 1"
-        elif lvs &>/dev/null 2>&1; then
-            warn "LVM: issue_discards not enabled in /etc/lvm/lvm.conf"
-        fi
-    fi
+    check_encrypted_discards
+    check_lvm_discards
 
     # --- Journal: volatile (RAM) or size-limited ---
     subheader "Systemd Journal"
@@ -780,6 +800,32 @@ check_perf() {
 # ============================================================
 # SECURITY HARDENING
 # ============================================================
+check_faillock() {
+    local account records failures
+    command -v faillock >/dev/null || return 0
+    account=$(whoami)
+    if ! records=$(LC_ALL=C faillock --user "$account" 2>/dev/null); then
+        info "$account: cannot read faillock records"
+        return
+    fi
+    failures=$(awk '$1 ~ /^[0-9]/ && $NF == "V" {n++} END {print n+0}' <<< "$records")
+    if ((failures == 0)); then
+        ok "$account: no valid faillock failure records"
+        return
+    fi
+    warn "$account: $failures valid faillock failure records (not proof of a current lockout)"
+    if $FIX; then
+        if faillock --user "$account" --reset 2>/dev/null; then
+            echo -e "    ${GREEN}→ cleared${NC}"
+            ((FIXED++)) || true
+        else
+            bad "$account: could not clear faillock records"
+        fi
+    else
+        fix_msg
+    fi
+}
+
 check_security() {
     header "Security Hardening"
 
@@ -1033,16 +1079,7 @@ check_security() {
     done
     $autologin_found || ok "No automatic login detected"
 
-    # Faillock
-    if command -v faillock &>/dev/null && faillock --user "$(whoami)" 2>/dev/null | grep -q Valid; then
-        bad "Account locked by faillock"
-        if $FIX; then
-            faillock --user "$(whoami)" --reset 2>/dev/null
-            echo -e "    ${GREEN}→ cleared${NC}"; ((FIXED++)) || true
-        else
-            fix_msg
-        fi
-    fi
+    check_faillock
 
     # SUID/SGID count
     if [[ $EUID -eq 0 ]]; then
