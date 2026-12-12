@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 let rule;
-vm.runInNewContext(fs.readFileSync(`${__dirname}/49-media-disk.rules`, 'utf8'), {
+vm.runInNewContext(fs.readFileSync(`${__dirname}/../setup/49-media-disk.rules`, 'utf8'), {
   polkit: { addRule: callback => { rule = callback; }, Result: { YES: 'yes' } },
 });
 const user = { user: 'roarc', local: true, active: true };

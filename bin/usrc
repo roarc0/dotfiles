@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-. "$ENV_HOME"/scripts/functions.sh
+. "$ENV_HOME"/dotfiles/shell/functions.sh
 
 update() {
   if [ -d ".git" ]; then

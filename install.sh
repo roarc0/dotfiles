@@ -3,7 +3,7 @@
 set -e
 
 ENV_HOME="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
-. "$ENV_HOME/scripts/functions.sh"
+. "$ENV_HOME/dotfiles/shell/functions.sh"
 
 # Parse arguments
 UNINSTALL=false
@@ -146,9 +146,9 @@ done
 
 # Shell initialization
 if [ "$DRY_RUN" = true ]; then
-  edry "source $ENV_HOME/scripts/setup-oh-my-zsh.sh"
+  edry "source $ENV_HOME/setup/setup-oh-my-zsh.sh"
 else
-  . "$ENV_HOME"/scripts/setup-oh-my-zsh.sh
+  . "$ENV_HOME"/setup/setup-oh-my-zsh.sh
 fi
 
 # Optional: apply macOS defaults if script exists

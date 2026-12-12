@@ -26,15 +26,16 @@ dotfiles/         # Home directory configs
   config/         # XDG config files symlinked to ~/.config
   local/          # User-local data (icons, fonts, applications)
   systemd/        # Systemd user services
+  shell/          # Sourced shell aliases and shared functions
   profile         # Shell environment (sourced by all shells)
   zshrc           # Zsh config
   bashrc          # Bash config
   gitconfig       # Git config
-scripts/          # Shell functions and aliases
-  aliases.sh      # General aliases
-  aliases-k8s.sh  # Kubernetes aliases
-  aliases-docker.sh
-  functions.sh    # Shell functions (includes install_link utility)
+setup/            # Installation, configuration, and repair entrypoints
+  systemd/        # System service templates and their installers
+tests/            # Setup and system-check regression tests
+apps/             # App containers, configuration, and lifecycle scripts
+scripts/          # Storage/container workflows and legacy utilities
 os/               # OS/distro-specific overlays
   linux/          # Generic Linux profile/bin (always loaded on Linux)
   macos/          # macOS profile/bin
@@ -51,7 +52,7 @@ install.sh        # Setup script
 `dotfiles/profile` is sourced by shells and sets up:
 - `$ENV_HOME` — repo root directory
 - `$PATH` — includes `bin/` and OS/distro-specific `bin/`
-- Global aliases and functions from `scripts/`
+- Global aliases and functions from `dotfiles/shell/`
 - OS/distro profile overlays if available
 - `$ENV_OS` / `$ENV_DISTRO` — resolved runtime platform values
 
@@ -59,6 +60,9 @@ OS and distro detection is automatic via `$OSTYPE` (or `uname -s`) and `/etc/os-
 Load order:
 1. `os/macos/profile` on macOS, or
 2. `os/linux/profile` on Linux, then `os/<distro>/profile` if present.
+
+Setup entrypoints are listed in [setup/README.md](setup/README.md). Invoke them
+individually as needed; the root installer remains `./install.sh`.
 
 ## Tracking New Configs
 
@@ -124,13 +128,13 @@ loaded configuration, enabled but inactive timers, and Quadlet recovery/update
 settings. User containers also trigger a lingering check. Each concern has its
 own check function. These diagnostics are also included in the full report and
 remain read-only even with `--fix`; existing SSD checks and repairs are unchanged.
-Run `python3 setup/test-syscheck.py` to test the diagnostics with mock managers.
+Run `python3 tests/test-syscheck.py` to test the diagnostics with mock managers.
 
 Storage diagnostics distinguish absent devices and missing read permissions from
 discard misconfiguration. Faillock checks count valid failure records, not table
 headings; records alone do not prove a current lockout. `--fix` keeps its existing
 reset behavior for the effective account shown in the report, but skips empty
-tallies. Test these cases with `python3 setup/test-syscheck-detection.py`.
+tallies. Test these cases with `python3 tests/test-syscheck-detection.py`.
 
 App Quadlets use `Restart=on-failure` with a five-second delay and at most five
 starts within a minute. Apply edits with `systemctl --user daemon-reload`;
@@ -144,8 +148,8 @@ prompt. The encryption passphrase is still required. It also repairs the media
 export if the disk is currently mounted. Boot-time unlocking and the `noauto`
 fstab settings stay unchanged. `syscheck` leaves unmounted `noauto` exports
 alone, and detects binds still pointing at the underlying SSD directory after
-the encrypted disk is unlocked. Test with `node setup/test-media-disk.cjs` and
-`python3 setup/test-export-mount.py`.
+the encrypted disk is unlocked. Test with `node tests/test-media-disk.cjs` and
+`python3 tests/test-export-mount.py`.
 
 ## Shell Initialization
 

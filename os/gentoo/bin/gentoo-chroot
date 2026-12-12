@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-. "$ENV_HOME"/scripts/functions.sh
+. "$ENV_HOME"/dotfiles/shell/functions.sh
 run_as_root "$*"
 
 ROOTDIR="$1"

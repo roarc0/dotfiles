@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-script = Path(__file__).with_name("check-network.sh")
+script = Path(__file__).resolve().parents[1] / "setup" / "check-network.sh"
 hostname = "test.example.ts.net"
 
 with tempfile.TemporaryDirectory() as directory:

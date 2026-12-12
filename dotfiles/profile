@@ -52,7 +52,7 @@ if [ -n "${ENV_HOME:-}" ]; then
 
     # Local aliases/functions first.
     for script in aliases.sh aliases-k8s.sh aliases-docker.sh functions.sh; do
-        [ -f "$ENV_HOME/scripts/$script" ] && . "$ENV_HOME/scripts/$script"
+        [ -f "$ENV_HOME/dotfiles/shell/$script" ] && . "$ENV_HOME/dotfiles/shell/$script"
     done
 fi
 

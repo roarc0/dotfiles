@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-. "$ENV_HOME"/scripts/functions.sh
+. "$ENV_HOME"/dotfiles/shell/functions.sh
 MERGETOOL=meld
 
 echo "Arch Linux etc-update"
