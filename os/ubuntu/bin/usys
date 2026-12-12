@@ -1,10 +1,11 @@
 #!/bin/sh
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 sudo env "PATH=$PATH" sh -c '
 apt update &&
 apt full-upgrade &&
 apt autoremove --purge &&
 snap refresh &&
-snap-clean &&
-flatpak-update
+"$1/snap-clean" &&
+"$1/../../linux/bin/flatpak-update"
 do-release-upgrade -pc
-'
+' sh "$script_dir"

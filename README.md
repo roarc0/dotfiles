@@ -237,6 +237,13 @@ commands keep extensionless names. Do not repeat the platform in setup filenames
 `btrfs-status` and `zfs-export` belong in the appropriate profile’s `bin/`. Update callers when moving a file; do not leave alias files
 or repository symlinks behind.
 
+After pulling a layout change, reload your current shell with `. "$HOME/.profile"`
+so interactive commands use the current directories. Repository scripts resolve
+their own helpers from the checkout instead of relying on that shell refresh.
+Check those calls with `python3 tests/test-command-paths.py` and Gentoo maintenance
+with `python3 tests/test-usys.py`; both use disposable mocks, without installing
+packages or sending notifications. Run `python3 tests/run.py` for all checks.
+
 ## Customization
 
 Create OS/distro profiles for machine-family settings:

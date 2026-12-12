@@ -34,6 +34,9 @@ command -v install_link >/dev/null || exit 1
 command -v link_quadlet >/dev/null && exit 2
 printf '%s\n' "$ENV_OS" "$ENV_DISTRO" "$OS_PROFILE" "$OS_PROFILE_EXTRA" "$ENV_PROFILES" "$PROFILE_TRACE"
 command -v profile-precedence
+for layer in $(printf '%s\n' "$ENV_PROFILES"); do
+    case ":$PATH:" in *":$ENV_HOME/os/$layer/bin:"*) ;; *) exit 12 ;; esac
+done
 [ "$GOPRIVATE" = 'example.invalid/local/*' ] || exit 9
 if [ "$ENV_OS" = macos ]; then
     [ "$BROWSER" = open ] || exit 3

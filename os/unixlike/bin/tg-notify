@@ -1,5 +1,6 @@
 #!/bin/sh
-. "${ENV_HOME}"/.env
+ENV_HOME="${ENV_HOME:-$(CDPATH= cd -- "$(dirname -- "$0")/../../.." && pwd)}"
+. "$ENV_HOME/.env" || exit 1
 
 URL="https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage"
 TIMEOUT="10"

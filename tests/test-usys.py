@@ -77,8 +77,6 @@ with tempfile.TemporaryDirectory() as directory:
         command = work / name
         command.write_text(mock)
         command.chmod(0o755)
-    # Use the real helper: system Flatpak calls must use sudo, user calls must not.
-    (work / 'flatpak-update').symlink_to(root / 'os/linux/bin/flatpak-update')
     calls = work / 'calls'
     keyring = work / 'gnupg'
     keyring.mkdir()
@@ -90,6 +88,8 @@ with tempfile.TemporaryDirectory() as directory:
     env = dict(os.environ, PATH=f'{work}:/usr/bin:/bin',
                USYS_CALLS=str(calls), TERM='xterm-256color',
                USYS_KEYRING=str(keyring), USYS_CHMOD=shutil.which('chmod'))
+    # The updater must find its real helper even in a shell with an old PATH.
+    assert shutil.which('flatpak-update', path=env['PATH']) is None
     for scenario, code, failed_step in [
         ('success', 0, 'Update Flatpak applications'),
         ('missing-tree', 128, 'Verify Gentoo repository'),

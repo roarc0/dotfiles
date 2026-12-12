@@ -110,7 +110,7 @@ run 'Repair Portage metadata' sudo emaint all -f
 run 'Update certificates' sudo update-ca-certificates
 run 'Clean distfiles' sudo eclean-dist -d
 run 'Remove unused packages' sudo emerge --depclean -av
-run 'Update Flatpak applications' flatpak-update
+run 'Update Flatpak applications' "$script_dir/../../linux/bin/flatpak-update"
 finished=true
 if (( ${#failures[@]} )); then
     exit 1

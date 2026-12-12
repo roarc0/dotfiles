@@ -19,6 +19,10 @@ assert not list((root / 'os').glob('*/setup/**/*-debian.sh'))
 assert not (root / 'bin').exists()
 assert not list((root / 'os').glob('*/bin/install-*'))
 assert not list((root / 'os').glob('*/bin/setup-*'))
+for path in (root / 'os').rglob('*'):
+    if path.is_file() and ('bin' in path.parts or path.suffix in {'.sh', '.py'}):
+        if path.read_bytes().startswith(b'#!'):
+            assert os.access(path, os.X_OK), f'Entrypoint is not executable: {path}'
 
 if sys.platform == 'linux':
     with tempfile.TemporaryDirectory() as directory:

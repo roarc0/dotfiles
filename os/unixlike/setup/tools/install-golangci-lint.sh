@@ -2,9 +2,9 @@
 
 repo_dir=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE:-$0}")/../../../.." && pwd)
 . "$repo_dir/lib/shell.sh"
-require_commands github-latest curl tar || exit 1
+require_commands curl tar || exit 1
 
-url=$(github-latest "golangci/golangci-lint")
+url=$("$repo_dir/os/unixlike/bin/github-latest" "golangci/golangci-lint") || exit 1
 
 if [ -z "$url" ]; then
   echo "Failed to get latest version of golangci-lint"
@@ -17,8 +17,9 @@ if command -v golangci-lint >/dev/null; then
   golangci-lint --version
 fi
 
+mkdir -p "$HOME/.local/bin"
 curl -sL "$url" | tar -xz --strip-components=1 -C "$HOME"/.local/bin
 
 echo "golangci-lint installed to $HOME/.local/bin/golangci-lint"
 
-golangci-lint --version
+"$HOME/.local/bin/golangci-lint" --version

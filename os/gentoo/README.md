@@ -15,6 +15,13 @@ maintenance continues, including cleanup after an unsuccessful upgrade.
 The final summary counts successes, failures, and skipped steps; the script
 exits 1 if any step failed. Ctrl-C still stops the run. Completed steps are
 not rolled back or automatically skipped on the next run.
+The Flatpak helper is resolved relative to this checkout, so shells with an
+old PATH still work. To retry only the Flatpak step, run as your normal user:
+
+```bash
+"$HOME/env/os/linux/bin/flatpak-update"
+```
+
 Account and group checks are read-only. `pwck --quiet` suppresses advisory
 warnings such as missing service-account home directories; account database
 errors are still reported as failed steps.
