@@ -1,5 +1,11 @@
 # Working on this environment
 
+- Keep complexity down. Prefer the smallest complete solution, existing patterns,
+  and standard tools. Avoid unnecessary abstractions, dependencies, options, and
+  speculative features; remove redundant code when it is safe to do so.
+- Keep things organized: use focused functions, clear names, and the repository's
+  existing directory structure. Keep related configuration, setup scripts, tests,
+  and documentation easy to find, and avoid unrelated changes in the same task.
 - Keep every intentional change reproducible from this repository. Track the
   source configuration, setup or repair commands, relevant tests, and concise
   reapply instructions. A live-machine change is not complete until its durable
