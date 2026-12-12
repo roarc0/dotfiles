@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 root = Path(__file__).resolve().parents[1]
@@ -37,6 +38,9 @@ sys.exit(int(os.environ.get('DUCK_TEST_EXIT','0')))
         result = subprocess.run([str(root / 'bin' / 'duckdns')], env=dict(env, **{field:value}), capture_output=True, timeout=5)
         assert result.returncode == 2 and not log.exists()
 
+    if sys.platform != 'linux':
+        print('PASS: DuckDNS updater checks; SKIP: Linux-only systemd installer')
+        raise SystemExit(0)
     systemctl = work / 'systemctl'
     systemctl.write_text('#!/bin/sh\n[ "$*" = "--user daemon-reload" ]\n')
     systemctl.chmod(0o755)
@@ -46,8 +50,8 @@ sys.exit(int(os.environ.get('DUCK_TEST_EXIT','0')))
     custom = units / 'duckdns.service'
     custom.write_text('existing unit\n')
     config = test_home / '.config/duckdns/duckdns.env'
-    for _ in range(2):
-        result = subprocess.run([str(root / 'setup' / 'setup-duckdns.sh')],
+    for _, entry in enumerate(['setup/system/setup-duckdns.sh', 'setup/setup-duckdns.sh']):
+        result = subprocess.run([str(root / entry)],
                                 env=dict(env, HOME=str(test_home)), capture_output=True, text=True, timeout=5)
         assert result.returncode == 0, result.stderr
         assert custom.resolve() == root / 'dotfiles/systemd/user/duckdns.service'

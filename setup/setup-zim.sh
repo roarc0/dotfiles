@@ -1,3 +1,1 @@
-#!/usr/bin/env sh
-
-curl -fsSL https://raw.githubusercontent.com/zimfw/install/master/install.zsh | zsh
+desktop/setup-zim.sh

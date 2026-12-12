@@ -1,4 +1,1 @@
-#!/usr/bin/env sh
-
-
-pipx install kaskade
+../setup/tools/install-generic-tools.sh

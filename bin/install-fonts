@@ -1,6 +1,1 @@
-#!/usr/bin/env sh
-
-install-nerd-font JetBrainsMono
-install-nerd-font NerdFontsSymbolsOnly
-install-nerd-font FiraCode
-install-nerd-font Hack
+../setup/desktop/install-fonts-linux.sh

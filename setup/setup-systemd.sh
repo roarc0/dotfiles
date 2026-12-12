@@ -1,1 +1,1 @@
-setup-tmpfs.sh
+system/setup-tmpfs.sh

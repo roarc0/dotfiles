@@ -22,8 +22,11 @@ with tempfile.TemporaryDirectory() as directory:
         target.write_text('fixture\n')
     for name in ['icons', 'fonts']:
         (repo / 'dotfiles/local/share' / name).mkdir(parents=True)
-    (repo / 'setup').mkdir()
-    (repo / 'setup/setup-oh-my-zsh.sh').write_text('true\n')
+    (repo / 'setup/desktop').mkdir(parents=True)
+    (repo / 'setup/desktop/setup-oh-my-zsh.sh').write_text('true\n')
+    icons = repo / 'setup/desktop/setup-folder-icons.py'
+    icons.write_text('#!/bin/sh\necho called >> "$HOME/icons-called"\n')
+    icons.chmod(0o755)
     (repo / 'bin').mkdir()
     defaults = repo / 'os/macos/bin/macos-apply-defaults'
     defaults.parent.mkdir(parents=True)
@@ -57,6 +60,7 @@ with tempfile.TemporaryDirectory() as directory:
             assert not (home / '.config/sway').exists()
             assert not (home / 'Library/Application Support/sway').exists()
         else:
+            assert (home / 'icons-called').read_text() == 'called\ncalled\n'
             assert (home / '.config/sway').is_symlink()
             assert (home / '.config/user-dirs.dirs').is_symlink()
 

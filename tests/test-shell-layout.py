@@ -70,7 +70,7 @@ aliases = {
     'bin/color_pick':'bin/color-pick', 'bin/screenshot_sel':'bin/screenshot-region',
     'bin/screenrec_sel':'bin/screenrec-region', 'bin/chroot.sh':'bin/enter-chroot',
     'bin/colors.sh':'bin/terminal-colors', 'os/gentoo/bin/chroot.sh':'bin/enter-chroot',
-    'setup/gnome-setup.sh':'setup/setup-gnome-text.sh', 'setup/setup-systemd.sh':'setup/setup-tmpfs.sh',
+    'setup/gnome-setup.sh':'setup/desktop/setup-gnome-text.sh', 'setup/setup-systemd.sh':'setup/system/setup-tmpfs.sh',
 }
 for old, new in aliases.items():
     assert (root / old).is_symlink() and (root / old).resolve() == root / new, old

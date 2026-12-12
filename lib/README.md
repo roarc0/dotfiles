@@ -20,6 +20,7 @@ directories. `install_link` leaves correct links unchanged and refuses missing
 sources. `config_destination` gives the installer and doctor the same explicit
 macOS config selection; Linux keeps the full config directory selection.
 
-Canonical commands use lowercase hyphenated names without an extension. Setup
-scripts and sourced libraries use `.sh`. The previous renamed command and library
+Canonical commands use lowercase hyphenated names without an extension. Shell
+setup scripts and sourced libraries use `.sh`; Python setup scripts use `.py`.
+The previous renamed command and library
 paths remain as relative compatibility symlinks, with one implementation each.

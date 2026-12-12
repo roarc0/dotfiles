@@ -106,9 +106,9 @@ if $IS_LINUX; then
 
   # Apply folder icons if available
   if [ "$DRY_RUN" = true ]; then
-    edry "setup-folder-icons"
+    edry "$ENV_HOME/setup/desktop/setup-folder-icons.py"
   else
-    type setup-folder-icons >/dev/null 2>&1 && setup-folder-icons || true
+    type setup-folder-icons >/dev/null 2>&1 && ENV_HOME="$ENV_HOME" "$ENV_HOME/setup/desktop/setup-folder-icons.py" || true
   fi
 fi
 
@@ -145,9 +145,9 @@ done
 
 # Shell initialization
 if [ "$DRY_RUN" = true ]; then
-  edry "source $ENV_HOME/setup/setup-oh-my-zsh.sh"
+  edry "source $ENV_HOME/setup/desktop/setup-oh-my-zsh.sh"
 else
-  . "$ENV_HOME"/setup/setup-oh-my-zsh.sh
+  . "$ENV_HOME"/setup/desktop/setup-oh-my-zsh.sh
 fi
 
 # Optional: apply macOS defaults if script exists

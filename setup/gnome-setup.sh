@@ -1,1 +1,1 @@
-setup-gnome-text.sh
+desktop/setup-gnome-text.sh

@@ -21,7 +21,7 @@ This will:
 ## Structure
 
 ```
-bin/              # Executable scripts added to PATH (install-*, convert-*, etc.)
+bin/              # Everyday commands on PATH; compatibility links for moved setup commands
 dotfiles/         # Home directory configs
   config/         # XDG config files symlinked to ~/.config
   local/          # User-local data (icons, fonts, applications)
@@ -33,6 +33,9 @@ dotfiles/         # Home directory configs
   gitconfig       # Git config
 lib/              # Reusable shell helpers, sourced explicitly by callers
 setup/            # Installation, configuration, and repair entrypoints
+  tools/          # Development tools and package installers
+  desktop/        # Desktop, fonts, editor, and shell setup
+  system/         # Boot, filesystem, networking, and host permissions
   systemd/        # System service templates and their installers
 tests/            # Setup and system-check regression tests
 apps/             # App containers, configuration, and lifecycle scripts
@@ -126,8 +129,8 @@ Install the small service dashboard, then check Linux DNS and service HTTPS:
 
 ```bash
 ./apps/dashboard/run.sh install
-./setup/check-network.sh
-./setup/check-network.sh --fix
+./setup/system/check-network.sh
+./setup/system/check-network.sh --fix
 ```
 
 `--fix` requests sudo, repairs the systemd-resolved symlink if needed, makes
@@ -171,7 +174,7 @@ App install/update commands also link `apps/media.network` for containers that
 require it. An existing conflicting network file is preserved and stops setup
 before service reload/restart; removing one app leaves the shared network intact.
 
-For Pulse's encrypted media disk, run `sudo ./setup/setup-media-disk.sh` once.
+For Pulse's encrypted media disk, run `sudo ./setup/system/setup-media-disk.sh` once.
 It installs a polkit rule allowing only `roarc` in an active local session to
 unlock/mount the specific media disk through Nautilus without an administrator
 prompt. The encryption passphrase is still required. It also repairs the media
@@ -207,6 +210,13 @@ Environment variables for LLM tools and work-related settings (GOPRIVATE, etc.) 
 
 Place executable shell scripts or binaries in `bin/` to make them available system-wide.
 Run `./install.sh` to add them to `$PATH`.
+
+Keep `bin/` flat for everyday commands. Put installers in `setup/tools/`, desktop
+configuration in `setup/desktop/`, and host setup in `setup/system/`. Use
+`install-*` for software installation, `setup-*` for configuration, and `check-*`
+for diagnostics. Shell setup scripts use `.sh`, Python scripts `.py`; ordinary
+commands keep extensionless names. Platform-specific everyday commands stay in
+`os/<platform>/bin/`. Old setup command names remain relative compatibility links.
 
 ## Customization
 
