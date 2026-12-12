@@ -92,6 +92,23 @@ dotfiles-doctor
 dotfiles-doctor --fix
 ```
 
+Check Linux DNS, Tailscale, Chrome DNS policy, and Sonarr HTTPS:
+
+```bash
+./setup/check-network.sh
+./setup/check-network.sh --fix
+```
+
+`--fix` requests sudo, repairs the systemd-resolved symlink if needed, makes
+Chrome use system DNS, and enables persistent Tailscale Serve HTTPS for Sonarr
+on port 443. Use the printed `https://<machine>.<tailnet>.ts.net/` URL, without
+`:8989`. VPN profiles and Chrome Enhanced Protection are preserved. Chrome's
+custom Secure DNS is disabled through a local policy so private VPN names can
+resolve; reload `chrome://policy` afterward. Chrome will display its managed
+browser indicator. Remove `/etc/opt/chrome/policies/managed/90-env-system-dns.json`
+to undo the Chrome policy. Existing policy files and a replaced resolv.conf
+are backed up. Inactive VPNs and other devices require their own checks.
+
 ## Shell Initialization
 
 - **Login shells** (zsh, bash): source `~/.profile` → all aliases/functions and OS overlays
