@@ -113,6 +113,19 @@ browser indicator. Remove `/etc/opt/chrome/policies/managed/90-env-system-dns.js
 to undo the Chrome policy. Existing policy files and a replaced resolv.conf
 are backed up. Inactive VPNs and other devices require their own checks.
 
+Check systemd health separately from SSD and performance tuning:
+
+```bash
+syscheck --category systemd
+```
+
+This checks both system and user managers for failed units, invalid or stale
+loaded configuration, enabled but inactive timers, and Quadlet recovery/update
+settings. User containers also trigger a lingering check. Each concern has its
+own check function. These diagnostics are also included in the full report and
+remain read-only even with `--fix`; existing SSD checks and repairs are unchanged.
+Run `python3 setup/test-syscheck.py` to test the diagnostics with mock managers.
+
 ## Shell Initialization
 
 - **Login shells** (zsh, bash): source `~/.profile` → all aliases/functions and OS overlays

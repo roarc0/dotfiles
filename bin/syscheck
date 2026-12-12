@@ -3,7 +3,7 @@
 # Usage: syscheck [--fix] [--category CATEGORY] [--quiet]
 #   Default: dry-run (show what needs fixing)
 #   --fix: apply changes (requires root for most fixes)
-#   --category: run only one category (disk, perf, security, services)
+#   --category: run only one category (disk, perf, security, services, systemd)
 #   --quiet: only show issues, skip OK items
 
 set -euo pipefail
@@ -30,7 +30,7 @@ Usage: syscheck [OPTIONS]
 Options:
   --fix              Apply fixes (default: dry-run, show only)
   --hardened         Include aggressive security fixes (may break gaming/Proton)
-  --category CAT     Run one category: disk, perf, security, services
+  --category CAT     Run one category: disk, perf, security, services, systemd
   --quiet            Only show issues, skip OK items
   -h, --help         Show this help
 
@@ -39,6 +39,7 @@ Categories:
   perf       CPU, memory, network, scheduler, I/O tuning
   security   Kernel hardening, permissions, network, ports, vulns
   services   Unnecessary services, coredumps, debug logging
+  systemd    Read-only: failed units, configuration, timers, Quadlet recovery
 
 Hardened mode enables opt-in security fixes that may impact gaming:
   - kernel.io_uring_disabled=2    (some Proton games use io_uring)
@@ -52,6 +53,7 @@ Examples:
   syscheck --fix --hardened   # apply all fixes including aggressive ones
   syscheck --category disk    # check only disk-related items
   syscheck --quiet            # only show problems
+  syscheck --category systemd # system and user managers; never applies changes
 EOF
     exit 0
 }
@@ -1270,10 +1272,170 @@ check_services() {
 }
 
 # ============================================================
+# SYSTEMD DIAGNOSTICS (READ-ONLY, INCLUDING WITH --fix)
+# ============================================================
+systemd_ctl() {
+    local scope=$1
+    shift
+    # sudo must query the invoking user's manager, not root's user manager.
+    if [[ "$scope" == user && $EUID -eq 0 && -n "${SUDO_USER:-}" ]]; then
+        systemctl --user --machine="${SUDO_USER}@.host" "$@"
+    else
+        systemctl "--$scope" "$@"
+    fi
+}
+
+check_systemd_failed_units() {
+    local scope=$1 units unit rest result
+    if ! units=$(systemd_ctl "$scope" list-units --failed --all --plain --no-legend --no-pager 2>/dev/null); then
+        warn "$scope: unable to inspect failed units"
+        return
+    fi
+    if [[ -z "$units" ]]; then
+        ok "$scope: no failed units"
+        return
+    fi
+    while read -r unit rest; do
+        [[ -n "$unit" ]] || continue
+        result=$(systemd_ctl "$scope" show "$unit" --property=Result --value 2>/dev/null) || result=unknown
+        bad "$scope: $unit failed (${result:-unknown}); inspect its journal before restarting"
+    done <<< "$units"
+}
+
+check_systemd_unit_setup() {
+    local scope=$1 output key value found=false
+    local -A unit=()
+    if ! output=$(systemd_ctl "$scope" show '*' --property=Id,LoadState,NeedDaemonReload 2>/dev/null); then
+        warn "$scope: unable to inspect loaded unit configuration"
+        return
+    fi
+    while IFS='=' read -r key value; do
+        if [[ -n "$key" ]]; then
+            unit[$key]=$value
+            continue
+        fi
+        [[ -n "${unit[Id]:-}" ]] || continue
+        case "${unit[LoadState]:-}" in
+            bad-setting|error)
+                bad "$scope: ${unit[Id]} has invalid configuration (${unit[LoadState]})"
+                found=true ;;
+        esac
+        if [[ "${unit[NeedDaemonReload]:-}" == yes ]]; then
+            warn "$scope: ${unit[Id]} changed on disk; daemon-reload is needed"
+            found=true
+        fi
+        unit=()
+    done < <(printf '%s\n\n' "$output")
+    $found || ok "$scope: loaded unit configuration is current"
+}
+
+check_systemd_timers() {
+    local scope=$1 timers timer rest
+    if ! timers=$(systemd_ctl "$scope" list-unit-files --type=timer --state=enabled,enabled-runtime --no-legend --no-pager 2>/dev/null); then
+        warn "$scope: unable to inspect enabled timers"
+        return
+    fi
+    if [[ -z "$timers" ]]; then
+        info "$scope: no enabled timers"
+        return
+    fi
+    while read -r timer rest; do
+        [[ -n "$timer" ]] || continue
+        if systemd_ctl "$scope" is-active --quiet "$timer"; then
+            ok "$scope: $timer is enabled and active"
+        else
+            warn "$scope: $timer is enabled but not active"
+        fi
+    done <<< "$timers"
+}
+
+check_systemd_linger() {
+    local user_name=${SUDO_USER:-$(id -un)} linger
+    if ! linger=$(loginctl show-user "$user_name" --property=Linger --value 2>/dev/null); then
+        warn "Cannot check lingering for $user_name"
+    elif [[ "$linger" == yes ]]; then
+        ok "$user_name: lingering enabled for background user services"
+    else
+        warn "$user_name: lingering disabled; enable it if containers must run before login and after logout"
+    fi
+}
+
+check_systemd_quadlets() {
+    local scope=$1 output key value count=0 auto_update=false
+    local -A unit=()
+    if ! output=$(systemd_ctl "$scope" show '*.service' --property=Id,SourcePath,ActiveState,Restart,NRestarts 2>/dev/null); then
+        warn "$scope: unable to inspect Quadlet services"
+        return
+    fi
+    while IFS='=' read -r key value; do
+        if [[ -n "$key" ]]; then
+            unit[$key]=$value
+            continue
+        fi
+        case "${unit[SourcePath]:-}" in
+            *.container|*.pod|*.kube)
+                ((count+=1))
+                if [[ "${unit[ActiveState]:-}" == active ]]; then
+                    if [[ "${unit[Restart]:-}" == no ]]; then
+                        warn "$scope: ${unit[Id]} has no automatic recovery; consider Restart=on-failure with RestartSec=5s"
+                    else
+                        ok "$scope: ${unit[Id]} restart policy is ${unit[Restart]:-unknown}"
+                    fi
+                    if [[ "${unit[NRestarts]:-0}" != 0 ]]; then
+                        info "$scope: ${unit[Id]} automatic restarts: ${unit[NRestarts]} (inspect timing before diagnosing a restart loop)"
+                    fi
+                    if grep -qE '^[[:space:]]*AutoUpdate[[:space:]]*=[[:space:]]*(registry|local)[[:space:]]*$' "${unit[SourcePath]}" 2>/dev/null; then
+                        auto_update=true
+                    fi
+                else
+                    info "$scope: ${unit[Id]} is ${unit[ActiveState]:-unknown}; may be intentionally stopped"
+                fi ;;
+        esac
+        unit=()
+    done < <(printf '%s\n\n' "$output")
+    if ((count == 0)); then
+        info "$scope: no loaded Quadlet services"
+        return
+    fi
+    if [[ "$scope" == user ]]; then
+        check_systemd_linger
+    fi
+    if $auto_update; then
+        if systemd_ctl "$scope" is-active --quiet podman-auto-update.timer; then
+            ok "$scope: Podman automatic update timer is active"
+        else
+            warn "$scope: Quadlets request automatic updates, but podman-auto-update.timer is inactive; review update policy before enabling"
+        fi
+    fi
+}
+
+check_systemd() {
+    header "Systemd Sanity (read-only)"
+    local scope
+    if ! command -v systemctl >/dev/null; then
+        info "systemctl unavailable; systemd checks skipped"
+        return
+    fi
+    for scope in system user; do
+        subheader "$scope manager"
+        if ! systemd_ctl "$scope" show --property=Version --value >/dev/null 2>&1; then
+            warn "$scope manager unavailable; its checks were skipped"
+            continue
+        fi
+        check_systemd_failed_units "$scope"
+        check_systemd_unit_setup "$scope"
+        check_systemd_timers "$scope"
+        check_systemd_quadlets "$scope"
+    done
+}
+
+# ============================================================
 # MAIN
 # ============================================================
 echo -e "${BOLD}${CYAN}syscheck${NC} — Linux system sanity checkup"
-if $FIX; then
+if [[ "$CATEGORY" == systemd ]]; then
+    echo "Mode: READ-ONLY (systemd checks never apply changes)"
+elif $FIX; then
     mode_extra=""
     $HARDENED && mode_extra=" + HARDENED"
     echo -e "${RED}Mode: FIX${mode_extra} (applying changes)${NC}"
@@ -1284,11 +1446,12 @@ fi
 echo ""
 
 case "$CATEGORY" in
-    all)       check_disk; check_perf; check_security; check_services ;;
+    all)       check_disk; check_perf; check_security; check_services; check_systemd ;;
     disk)      check_disk ;;
     perf)      check_perf ;;
     security)  check_security ;;
     services)  check_services ;;
+    systemd)   check_systemd ;;
     *)         echo "Unknown category: $CATEGORY"; usage ;;
 esac
 
@@ -1306,6 +1469,8 @@ fi
 
 if [[ $ISSUES -eq 0 ]]; then
     echo -e "\n${GREEN}${BOLD}System looks good.${NC}"
+elif [[ "$CATEGORY" == systemd ]]; then
+    echo -e "\nRead-only findings: review the reported units; --fix does not change systemd settings."
 elif ! $FIX; then
     echo -e "\nRun ${BOLD}syscheck --fix${NC} (as root) to apply fixes."
 fi
