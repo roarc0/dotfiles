@@ -33,20 +33,17 @@ dotfiles/         # Home directory configs
   bashrc          # Bash config
   gitconfig       # Git config
 lib/              # Reusable shell helpers, sourced explicitly by callers
-setup/            # Installation, configuration, and repair entrypoints
-  tools/          # Development tools and package installers
-  desktop/        # Desktop, fonts, editor, and shell setup
-  system/         # Boot, filesystem, networking, and host permissions
-  storage/        # Btrfs and ZFS setup/maintenance workflows
-  git/            # Tracked repository hooks and opt-in installer
+setup/            # Repository bootstrap and Git hooks
+  git/            # Tracked hooks and opt-in installer
 tests/            # Setup and system-check regression tests
 apps/             # App containers, configuration, and lifecycle scripts
 os/               # Cumulative shell profiles and everyday commands
-  unixlike/       # Shared profile/bin for Linux and macOS
-  linux/          # Generic Linux profile/bin (always loaded on Linux)
+  unixlike/       # Shared profile/bin/setup for Linux and macOS
+  linux/          # Linux profile/bin/setup (profile always loaded on Linux)
   macosx/         # macOS profile/bin and platform setup
     setup/        # macOS defaults, Homebrew inventory, and setup notes
-  ubuntu/         # Ubuntu-specific overrides
+  debian/         # Debian-family setup
+  ubuntu/         # Ubuntu profile/bin/setup
   archlinux/      # Arch-specific overrides
   gentoo/         # Gentoo-specific overrides
 patches/          # Targeted overrides (e.g. libinput quirks)
@@ -144,8 +141,8 @@ Install the small service dashboard, then check Linux DNS and service HTTPS:
 
 ```bash
 ./apps/dashboard/run.sh install
-./setup/system/check-network.sh
-./setup/system/check-network.sh --fix
+./os/linux/setup/system/check-network.sh
+./os/linux/setup/system/check-network.sh --fix
 ```
 
 `--fix` requests sudo, repairs the systemd-resolved symlink if needed, makes
@@ -189,7 +186,7 @@ App install/update commands also link `apps/media.network` for containers that
 require it. An existing conflicting network file is preserved and stops setup
 before service reload/restart; removing one app leaves the shared network intact.
 
-For Pulse's encrypted media disk, run `sudo ./setup/system/setup-media-disk.sh` once.
+For Pulse's encrypted media disk, run `sudo ./os/linux/setup/system/setup-media-disk.sh` once.
 It installs a polkit rule allowing only `roarc` in an active local session to
 unlock/mount the specific media disk through Nautilus without an administrator
 prompt. The encryption passphrase is still required. It also repairs the media
@@ -204,7 +201,11 @@ the encrypted disk is unlocked. Test with `node tests/test-media-disk.cjs` and
 - **Login shells** (zsh, bash): source `~/.profile` → all aliases/functions and OS overlays
 - **Interactive shells**: source `~/.zshrc` or `~/.bashrc` (both source `~/.profile`) → includes NVM, GPG, custom PATH
 
-Environment variables for LLM tools and work-related settings (GOPRIVATE, etc.) are set in `dotfiles/profile`.
+Shared defaults live in `os/unixlike/profile`; Linux-only defaults such as
+`OLLAMA_VULKAN` live in `os/linux/profile`. Put personal values such as `GOPRIVATE`
+in the ignored root `.env` (see `.env.example`). The loader reads it before the
+profiles, then reads `~/workspace/.profile` last for local overrides. Setup
+scripts are always explicit; loading a profile never runs its `setup/` directory.
 
 ## OS-Specific Setup
 
@@ -225,12 +226,15 @@ Environment variables for LLM tools and work-related settings (GOPRIVATE, etc.) 
 
 Place shared everyday commands in `os/unixlike/bin/`; Linux-only commands belong
 in `os/linux/bin/`, and OS/distro overrides in their own `os/<platform>/bin/`.
-The shell profile adds these directories to your PATH. Keep each command directory flat. Put installers in `setup/tools/`, desktop
-configuration in `setup/desktop/`, and host setup in `setup/system/`. Use
+The shell profile adds these directories to your PATH. Keep each command directory
+flat. Put setup in `os/<platform>/setup/`, grouped into `tools/`, `shell/`,
+`desktop/`, `system/`, or `storage/` as needed. Root `setup/` is for repository
+bootstrap and Git hooks. Use
 `install-*` for software installation, `setup-*` for configuration, and `check-*`
 for diagnostics. Shell setup scripts use `.sh`, Python scripts `.py`; ordinary
-commands keep extensionless names. Platform-specific everyday commands stay in
-`os/<platform>/bin/`. Update callers when moving a file; do not leave alias files
+commands keep extensionless names. Do not repeat the platform in setup filenames; for example,
+`os/linux/setup/tools/install-helm.sh`. Routine storage commands such as
+`btrfs-status` and `zfs-export` belong in the appropriate profile’s `bin/`. Update callers when moving a file; do not leave alias files
 or repository symlinks behind.
 
 ## Customization
@@ -249,3 +253,8 @@ grep '^ID=' /etc/os-release
 ---
 
 These are personal dotfiles provided as-is. Feel free to adapt the structure for your own setup.
+
+The `vim` command intentionally prefers Neovim. When Neovim is unavailable it
+finds the next Vim executable on PATH, skipping itself and links to itself.
+The agent initialization helper is `gpg-agent-start`; `gpg-agent` resolves to
+the installed GnuPG executable, so the helper cannot recursively invoke itself.

@@ -22,6 +22,9 @@ with tempfile.TemporaryDirectory() as directory:
     checked = 0
     scripts = list((root / 'setup').rglob('*.sh'))
     scripts += list((root / 'os').glob('*/setup/**/*.sh'))
+    scripts += list((root / 'os/linux/bin').glob('btrfs-*'))
+    scripts += list((root / 'os/linux/bin').glob('zfs-*'))
+    scripts += list((root / 'os/unixlike/bin').glob('zfs-*'))
     for script in sorted(scripts):
         text = script.read_text()
         required = re.search(r'^require_commands (.+?) \|\| exit 1$', text, re.M)
@@ -63,7 +66,7 @@ with tempfile.TemporaryDirectory() as directory:
         assert result.returncode == 0, (shell, result)
 result = subprocess.run([sys.executable, '-c',
                          'import runpy, sys; sys.platform="darwin"; runpy.run_path(sys.argv[1])',
-                         str(root / 'setup/desktop/setup-folder-icons.py')],
+                         str(root / 'os/linux/setup/desktop/setup-folder-icons.py')],
                         capture_output=True, text=True, timeout=5)
 assert result.returncode and 'Folder icon setup requires Linux' in result.stderr, result
 print(f'PASS: {checked} setup entrypoints reject incompatible hosts or missing tools before changes')

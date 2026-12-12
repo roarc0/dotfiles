@@ -26,6 +26,7 @@ with tempfile.TemporaryDirectory(prefix='env-layout-') as directory:
         command = target / 'bin/profile-precedence'
         command.write_text(f'#!/bin/sh\necho {name}\n')
         command.chmod(0o755)
+    (fixture / '.env').write_text('export GOPRIVATE=example.invalid/local/*\n')
     script = r'''
 OSTYPE=$TEST_OSTYPE
 . "$HOME/env/dotfiles/profile"
@@ -33,13 +34,16 @@ command -v install_link >/dev/null || exit 1
 command -v link_quadlet >/dev/null && exit 2
 printf '%s\n' "$ENV_OS" "$ENV_DISTRO" "$OS_PROFILE" "$OS_PROFILE_EXTRA" "$ENV_PROFILES" "$PROFILE_TRACE"
 command -v profile-precedence
+[ "$GOPRIVATE" = 'example.invalid/local/*' ] || exit 9
 if [ "$ENV_OS" = macos ]; then
     [ "$BROWSER" = open ] || exit 3
+    [ -z "${OLLAMA_VULKAN:-}" ] || exit 10
     command -v is_distro >/dev/null && exit 7
     case "$PATH" in *"$ENV_HOME/os/linux/bin"*) exit 4 ;; esac
 fi
 if [ "$ENV_OS" = linux ]; then
     command -v is_distro >/dev/null || exit 8
+    [ "$OLLAMA_VULKAN" = 1 ] || exit 11
 fi
 if [ "$ENV_DISTRO" = arch ]; then
     case "$PATH" in *"$ENV_HOME/os/archlinux/bin"*) ;; *) exit 5 ;; esac

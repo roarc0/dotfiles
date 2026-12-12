@@ -1,0 +1,10 @@
+#!/usr/bin/env sh
+
+[ ! -f "$HOME/.gpg-agent-info" ] || . "$HOME/.gpg-agent-info"
+if [ -S "${GPG_AGENT_INFO%%:*}" ]; then
+  export GPG_AGENT_INFO
+else
+  agent_env=$(gpg-agent --daemon --write-env-file "$HOME/.gpg-agent-info") || exit "$?"
+  eval "$agent_env"
+fi
+export GPG_TTY="$(tty)"

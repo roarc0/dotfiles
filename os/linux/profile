@@ -23,3 +23,5 @@ alias poweroff='sudo systemctl poweroff'
 alias suspend='sudo systemctl suspend'
 alias drop-caches="su -c \"sync; echo 3 > /proc/sys/vm/drop_caches && swapoff -a ; swapon -a\""
 alias grub-update='su -c "mount /boot/ ; grub-mkconfig -o /boot/grub/grub.cfg"'
+
+export OLLAMA_VULKAN=1

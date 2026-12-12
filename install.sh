@@ -102,9 +102,9 @@ if $IS_LINUX; then
 
   # Apply folder icons if available
   if [ "$DRY_RUN" = true ]; then
-    edry "$ENV_HOME/setup/desktop/setup-folder-icons.py"
+    edry "$ENV_HOME/os/linux/setup/desktop/setup-folder-icons.py"
   else
-    ENV_HOME="$ENV_HOME" "$ENV_HOME/setup/desktop/setup-folder-icons.py" || true
+    ENV_HOME="$ENV_HOME" "$ENV_HOME/os/linux/setup/desktop/setup-folder-icons.py" || true
   fi
 fi
 
@@ -146,20 +146,20 @@ done
 
 # Shell initialization
 if [ "$DRY_RUN" = true ]; then
-  edry "source $ENV_HOME/setup/desktop/setup-oh-my-zsh.sh"
+  edry "source $ENV_HOME/os/unixlike/setup/shell/setup-oh-my-zsh.sh"
 else
-  . "$ENV_HOME"/setup/desktop/setup-oh-my-zsh.sh
+  . "$ENV_HOME"/os/unixlike/setup/shell/setup-oh-my-zsh.sh
 fi
 
 # Optional: apply macOS defaults if script exists
-if $IS_MACOS && [ -x "$ENV_HOME/os/macosx/setup/setup-macos-defaults.sh" ]; then
+if $IS_MACOS && [ -x "$ENV_HOME/os/macosx/setup/setup-defaults.sh" ]; then
   if [ "$DRY_RUN" = true ]; then
-    edry "optional: $ENV_HOME/os/macosx/setup/setup-macos-defaults.sh"
+    edry "optional: $ENV_HOME/os/macosx/setup/setup-defaults.sh"
   else
     read -p "Apply macOS system defaults? (y/n) " -n 1 -r
     echo
     if [ "$REPLY" = "y" ]; then
-      "$ENV_HOME/os/macosx/setup/setup-macos-defaults.sh"
+      "$ENV_HOME/os/macosx/setup/setup-defaults.sh"
     fi
   fi
 fi

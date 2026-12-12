@@ -13,7 +13,9 @@ for name in subprocess.check_output(['git', 'ls-files', '-z'], cwd=root).decode(
     if name:
         assert not (root / name).is_symlink(), f'Repository symlink: {name}'
 assert not (root / 'scripts').exists() and not (root / 'data').exists()
-assert not list((root / 'setup').glob('*.sh'))
+assert {p.name for p in (root / 'setup').iterdir()} == {'git', 'README.md'}
+assert not list((root / 'os').glob('*/setup/**/*-linux.sh'))
+assert not list((root / 'os').glob('*/setup/**/*-debian.sh'))
 assert not (root / 'bin').exists()
 assert not list((root / 'os').glob('*/bin/install-*'))
 assert not list((root / 'os').glob('*/bin/setup-*'))
@@ -21,15 +23,15 @@ assert not list((root / 'os').glob('*/bin/setup-*'))
 if sys.platform == 'linux':
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory).resolve()
-        desktop = work / 'setup/desktop'
+        desktop = work / 'os/linux/setup/desktop'
         desktop.mkdir(parents=True)
         shutil.copytree(root / 'lib', work / 'lib')
         commands = work / 'bin'
         commands.mkdir()
-        for new in ['setup/desktop/install-fonts-linux.sh', 'setup/desktop/setup-gnome.sh']:
+        for new in ['os/linux/setup/desktop/install-fonts.sh', 'os/linux/setup/desktop/setup-gnome.sh']:
             shutil.copyfile(root / new, work / new)
             (work / new).chmod(0o755)
-        font = desktop / 'install-nerd-font-linux.sh'
+        font = desktop / 'install-nerd-font.sh'
         font.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "$FONT_CALLS"\n')
         font.chmod(0o755)
         for name in ['gsettings', 'curl', 'unzip', 'fc-cache']:
@@ -38,8 +40,8 @@ if sys.platform == 'linux':
             command.chmod(0o755)
         log = work / 'fonts'
         env = dict(os.environ, HOME=str(work), PATH=f'{commands}:{os.environ["PATH"]}', FONT_CALLS=str(log))
-        for entry, expected in [('setup/desktop/install-fonts-linux.sh', ['JetBrainsMono', 'NerdFontsSymbolsOnly', 'FiraCode', 'Hack']),
-                              ('setup/desktop/setup-gnome.sh', ['FiraCode'])]:
+        for entry, expected in [('os/linux/setup/desktop/install-fonts.sh', ['JetBrainsMono', 'NerdFontsSymbolsOnly', 'FiraCode', 'Hack']),
+                              ('os/linux/setup/desktop/setup-gnome.sh', ['FiraCode'])]:
             log.write_text('')
             result = subprocess.run([str(work / entry)], cwd=work, env=env,
                                     capture_output=True, text=True, timeout=5)

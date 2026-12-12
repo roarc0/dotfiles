@@ -22,13 +22,14 @@ with tempfile.TemporaryDirectory() as directory:
         target.write_text('fixture\n')
     for name in ['icons', 'fonts']:
         (repo / 'dotfiles/local/share' / name).mkdir(parents=True)
-    (repo / 'setup/desktop').mkdir(parents=True)
-    (repo / 'setup/desktop/setup-oh-my-zsh.sh').write_text('true\n')
-    icons = repo / 'setup/desktop/setup-folder-icons.py'
+    (repo / 'os/unixlike/setup/shell').mkdir(parents=True)
+    (repo / 'os/linux/setup/desktop').mkdir(parents=True)
+    (repo / 'os/unixlike/setup/shell/setup-oh-my-zsh.sh').write_text('true\n')
+    icons = repo / 'os/linux/setup/desktop/setup-folder-icons.py'
     icons.write_text('#!/bin/sh\necho called >> "$HOME/icons-called"\n')
     icons.chmod(0o755)
     (repo / 'os/unixlike/bin').mkdir(parents=True)
-    defaults = repo / 'os/macosx/setup/setup-macos-defaults.sh'
+    defaults = repo / 'os/macosx/setup/setup-defaults.sh'
     defaults.parent.mkdir(parents=True, exist_ok=True)
     defaults.write_text('#!/bin/sh\nexit 88\n')
     defaults.chmod(0o755)

@@ -1,6 +1,17 @@
 #!/usr/bin/env sh
-if [ -x "$(command -v nvim)" ]; then
-  nvim "$@"
-else
-  vim "$@"
+if command -v nvim >/dev/null 2>&1; then
+  exec nvim "$@"
 fi
+
+# Keep the intentional override, but skip this file when falling back to Vim.
+search_path="$PATH:"
+while [ -n "$search_path" ]; do
+  directory=${search_path%%:*}
+  search_path=${search_path#*:}
+  candidate=${directory:-.}/vim
+  if [ -f "$candidate" ] && [ -x "$candidate" ] && ! [ "$candidate" -ef "$0" ]; then
+    exec "$candidate" "$@"
+  fi
+done
+printf '%s\n' 'vim: neither Neovim nor another Vim executable was found on PATH' >&2
+exit 127

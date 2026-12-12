@@ -51,7 +51,7 @@ sys.exit(int(os.environ.get('DUCK_TEST_EXIT','0')))
     custom.write_text('existing unit\n')
     config = test_home / '.config/duckdns/duckdns.env'
     for _ in range(2):
-        result = subprocess.run([str(root / 'setup/system/setup-duckdns.sh')],
+        result = subprocess.run([str(root / 'os/linux/setup/system/setup-duckdns.sh')],
                                 env=dict(env, HOME=str(test_home)), capture_output=True, text=True, timeout=5)
         assert result.returncode == 0, result.stderr
         assert custom.resolve() == root / 'dotfiles/systemd/user/duckdns.service'
