@@ -20,7 +20,9 @@ with tempfile.TemporaryDirectory() as directory:
     uname.chmod(0o755)
     env = dict(os.environ, HOME=str(work), PATH=str(commands), TEST_OS='Linux', TEST_ARCH='x86_64')
     checked = 0
-    for script in sorted((root / 'setup').rglob('*.sh')):
+    scripts = list((root / 'setup').rglob('*.sh'))
+    scripts += list((root / 'os').glob('*/setup/**/*.sh'))
+    for script in sorted(scripts):
         text = script.read_text()
         required = re.search(r'^require_commands (.+?) \|\| exit 1$', text, re.M)
         if not required: continue

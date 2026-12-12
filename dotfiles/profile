@@ -54,9 +54,9 @@ case "${OSTYPE:-$(uname -s 2>/dev/null || echo unknown)}" in
     darwin*|Darwin*)
         ENV_OS="macos"
         ENV_DISTRO="macos"
-        ENV_PROFILES="$ENV_PROFILES macos"
+        ENV_PROFILES="$ENV_PROFILES macosx"
         if [ -n "${ENV_HOME:-}" ]; then
-            OS_PROFILE="$ENV_HOME/os/macos/profile"
+            OS_PROFILE="$ENV_HOME/os/macosx/profile"
         fi
 
         # macOS: add Homebrew paths early (Apple Silicon + Intel).

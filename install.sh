@@ -152,14 +152,14 @@ else
 fi
 
 # Optional: apply macOS defaults if script exists
-if $IS_MACOS && [ -x "$ENV_HOME/setup/desktop/setup-macos-defaults.sh" ]; then
+if $IS_MACOS && [ -x "$ENV_HOME/os/macosx/setup/setup-macos-defaults.sh" ]; then
   if [ "$DRY_RUN" = true ]; then
-    edry "optional: $ENV_HOME/setup/desktop/setup-macos-defaults.sh"
+    edry "optional: $ENV_HOME/os/macosx/setup/setup-macos-defaults.sh"
   else
     read -p "Apply macOS system defaults? (y/n) " -n 1 -r
     echo
     if [ "$REPLY" = "y" ]; then
-      "$ENV_HOME/setup/desktop/setup-macos-defaults.sh"
+      "$ENV_HOME/os/macosx/setup/setup-macos-defaults.sh"
     fi
   fi
 fi

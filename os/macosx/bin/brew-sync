@@ -18,7 +18,7 @@ while [ -L "$SCRIPT_SOURCE" ]; do
   [[ "$SCRIPT_SOURCE" != /* ]] && SCRIPT_SOURCE="$SCRIPT_DIR/$SCRIPT_SOURCE"
 done
 SCRIPT_DIR="$(cd -P "$(dirname "$SCRIPT_SOURCE")" && pwd)"
-BREWFILE_PATH="$(cd -P "$SCRIPT_DIR/.." && pwd)/brewfile"
+BREWFILE_PATH="$(cd -P "$SCRIPT_DIR/.." && pwd)/setup/brewfile"
 MODE="sync"
 
 usage() {

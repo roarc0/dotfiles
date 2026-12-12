@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory(prefix='env-layout-') as directory:
     release = work / 'os-release'
     profile = (root / 'dotfiles/profile').read_text().replace('/etc/os-release', str(release))
     (fixture / 'dotfiles/profile').write_text(profile)
-    for name in ['unixlike', 'linux', 'macos', 'gentoo', 'ubuntu', 'archlinux']:
+    for name in ['unixlike', 'linux', 'macosx', 'gentoo', 'ubuntu', 'archlinux']:
         target = fixture / 'os' / name
         (target / 'bin').mkdir(parents=True)
         source = root / 'os' / name / 'profile'
@@ -61,11 +61,12 @@ fi
             lines = result.stdout.splitlines()
             expected_os = 'macos' if ostype == 'darwin' else 'linux'
             assert lines[:2] == [expected_os, distro], (shell, distro, lines)
-            assert lines[2] == str(fixture / 'os' / expected_os / 'profile'), lines
+            profile_os = 'macosx' if expected_os == 'macos' else expected_os
+            assert lines[2] == str(fixture / 'os' / profile_os / 'profile'), lines
             extra = fixture / 'os' / ('archlinux' if distro == 'arch' else distro) / 'profile'
             expected_extra = str(extra) if expected_os == 'linux' and extra.parent.is_dir() else ''
             assert lines[3] == expected_extra, lines
-            layers = ['unixlike', expected_os]
+            layers = ['unixlike', profile_os]
             if expected_extra: layers.append('archlinux' if distro == 'arch' else distro)
             assert lines[4] == lines[5] == ' '.join(layers), lines
             assert lines[6] == str(fixture / 'os' / layers[-1] / 'bin/profile-precedence'), lines

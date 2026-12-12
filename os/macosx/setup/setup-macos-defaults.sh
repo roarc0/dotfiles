@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 
-repo_dir=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE:-$0}")/../.." && pwd)
+repo_dir=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE:-$0}")/../../.." && pwd)
 . "$repo_dir/lib/shell.sh"
 require_os Darwin || exit 1
 require_commands defaults killall || exit 1
 #
 # Optional: Apply macOS system defaults
-# Run via: ./setup/desktop/setup-macos-defaults.sh
+# Run via: ./os/macosx/setup/setup-macos-defaults.sh
 #
 # Customize these based on your preferences
 #

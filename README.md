@@ -44,7 +44,8 @@ apps/             # App containers, configuration, and lifecycle scripts
 os/               # Cumulative shell profiles and everyday commands
   unixlike/       # Shared profile/bin for Linux and macOS
   linux/          # Generic Linux profile/bin (always loaded on Linux)
-  macos/          # macOS profile/bin
+  macosx/         # macOS profile/bin and platform setup
+    setup/        # macOS defaults, Homebrew inventory, and setup notes
   ubuntu/         # Ubuntu-specific overrides
   archlinux/      # Arch-specific overrides
   gentoo/         # Gentoo-specific overrides
@@ -65,12 +66,12 @@ install.sh        # Setup script
 OS and distro detection is automatic via `$OSTYPE` (or `uname -s`) and `/etc/os-release`.
 Load order:
 1. `os/unixlike/profile` on both platforms.
-2. `os/macos/profile` on macOS, or `os/linux/profile` on Linux.
+2. `os/macosx/profile` on macOS, or `os/linux/profile` on Linux.
 3. `os/<distro>/profile` on Linux when present (`ID=arch` maps to `archlinux`).
 
 Each layer adds its `bin/` to PATH before loading its profile. More specific
 commands take precedence: Gentoo loads `unixlike → linux → gentoo`; macOS loads
-`unixlike → macos`. `$ENV_PROFILES` lists the selected layers. Open a new shell
+`unixlike → macosx`. `$ENV_PROFILES` lists the selected layers. Open a new shell
 after moving commands so PATH uses the new directories.
 
 Setup entrypoints are listed in [setup/README.md](setup/README.md). Invoke them
@@ -237,7 +238,7 @@ or repository symlinks behind.
 Create OS/distro profiles for machine-family settings:
 - `os/unixlike/profile` for shared Linux/macOS settings
 - `os/linux/profile` for generic Linux exports/aliases
-- `os/macos/profile` for macOS-specific exports/aliases
+- `os/macosx/profile` for macOS-specific exports/aliases
 - `os/<distro>/profile` for distro-specific overrides (Ubuntu/Arch/Gentoo)
 
 To find your distro ID used by profile OS detection:

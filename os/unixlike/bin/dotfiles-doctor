@@ -150,10 +150,10 @@ check_cmd pdftk
 # macOS-only checks
 if [ "$is_macos" = true ]; then
   check_cmd brew
-  if [ -x "$ENV_HOME/setup/desktop/setup-macos-defaults.sh" ]; then
+  if [ -x "$ENV_HOME/os/macosx/setup/setup-macos-defaults.sh" ]; then
     ok "macOS defaults script present"
   else
-    warn "missing macOS defaults script: $ENV_HOME/setup/desktop/setup-macos-defaults.sh"
+    warn "missing macOS defaults script: $ENV_HOME/os/macosx/setup/setup-macos-defaults.sh"
   fi
 fi
 

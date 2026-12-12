@@ -18,7 +18,7 @@ Use the canonical paths below; old aliases have been removed.
 | Shell setup | `desktop/setup-oh-my-zsh.sh`, `desktop/setup-zim.sh`, `desktop/setup-tmux.sh` |
 | npm tools | `tools/setup-npm.sh` (loads the shared install helpers) |
 | Boot and temporary filesystem settings | `system/setup-grub.sh`, `system/setup-tmpfs.sh` (root required) |
-| macOS preferences | `desktop/setup-macos-defaults.sh` (explicit opt-in) |
+| macOS preferences | [`../os/macosx/setup/setup-macos-defaults.sh`](../os/macosx/setup/setup-macos-defaults.sh) (explicit opt-in) |
 | Desktop configuration | `desktop/setup-sway.sh`, `desktop/setup-gnome.sh`, `desktop/setup-gnome-text.sh`, `desktop/setup-folder-icons.py` |
 | Fonts and desktop software | `desktop/install-*.sh` (fonts, Alacritty desktop files, Flatpaks, Zed) |
 | Debian Wireshark capture permissions | `system/setup-wireshark-debian.sh` |
@@ -66,3 +66,8 @@ paths in shared scripts/configuration, examines staged content, and allows
 unchanged paths in renamed files. Explicit host snapshots under `dotfiles/agents/`
 and `dotfiles/snapshots/` are excluded. This path check is not a secret scanner;
 always review credentials before committing.
+
+macOS-specific setup lives in `../os/macosx/setup/`: system defaults, the Homebrew
+`brewfile`, and setup notes (`tips`). `brew-sync` remains a command in the macOS
+profile’s `bin/`; its default inventory is `os/macosx/setup/brewfile`. Shared
+installers stay here so Linux and macOS use one implementation.

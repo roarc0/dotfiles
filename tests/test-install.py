@@ -28,7 +28,7 @@ with tempfile.TemporaryDirectory() as directory:
     icons.write_text('#!/bin/sh\necho called >> "$HOME/icons-called"\n')
     icons.chmod(0o755)
     (repo / 'os/unixlike/bin').mkdir(parents=True)
-    defaults = repo / 'setup/desktop/setup-macos-defaults.sh'
+    defaults = repo / 'os/macosx/setup/setup-macos-defaults.sh'
     defaults.parent.mkdir(parents=True, exist_ok=True)
     defaults.write_text('#!/bin/sh\nexit 88\n')
     defaults.chmod(0o755)
