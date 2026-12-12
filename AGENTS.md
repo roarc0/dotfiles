@@ -15,10 +15,12 @@
   required privileges, manual steps, and checks that cannot be automated.
 - Never commit passwords, tokens, encryption keys, private keys, or sensitive
   runtime backups. Document how to supply secrets locally instead.
-- Improve the environment as you work: investigate misleading diagnostics,
-  recurring failures, and fragile setup steps. Fix small defects within the
-  authorized scope, add focused regression checks, and record useful findings.
-  Propose broader improvements before applying them.
+- Self-improvement includes editing this file: carry forward verified, durable
+  lessons about how to evolve this repo so future sessions avoid repeated mistakes.
+  Refine or replace existing guidance first; remove stale or redundant advice.
+  Keep only actionable, repo-relevant lessons, not session logs, temporary status,
+  speculative rules, or details better kept in code, tests, or documentation.
+  Preserve user constraints; this permission does not expand system-change authority.
 - Preserve existing behavior and SSD-write reduction settings unless the user
   authorizes a change. Ask before changing tuning, logging, mount/unlock behavior,
   update policy, or security policy when that change is not already authorized.
