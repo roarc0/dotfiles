@@ -1,7 +1,18 @@
-#!/bin/sh
+#!/usr/bin/env bash
+set -euo pipefail
 
-LOG="/tmp/duck.log"
-echo url="https://www.duckdns.org/update?domains=$1&token=$2&ip=" | curl -k -s -o $LOG -K -
-OUTCOME=$(cat $LOG)
-echo "update $HOST duckdns : $OUTCOME"
-rm $LOG
+if [[ $# -ne 0 || ! ${DUCKDNS_DOMAIN:-} =~ ^[A-Za-z0-9-]+(,[A-Za-z0-9-]+)*$ ||
+      ! ${DUCKDNS_TOKEN:-} =~ ^[A-Za-z0-9-]+$ ]]; then
+    echo 'Set DUCKDNS_DOMAIN and DUCKDNS_TOKEN in the environment; no command-line credentials.' >&2
+    exit 2
+fi
+
+# Send credentials over stdin so they are absent from curl's command line.
+response=$(printf 'url = "https://www.duckdns.org/update?domains=%s&token=%s&ip="\n' \
+    "$DUCKDNS_DOMAIN" "$DUCKDNS_TOKEN" |
+    curl --config - --fail --silent --show-error --connect-timeout 10 --max-time 30)
+if [[ "$response" != OK ]]; then
+    echo 'DuckDNS rejected the update.' >&2
+    exit 1
+fi
+printf 'DuckDNS updated: %s\n' "$DUCKDNS_DOMAIN"

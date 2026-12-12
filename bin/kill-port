@@ -1,3 +1,28 @@
-#!/bin/sh
+#!/usr/bin/env bash
+set -euo pipefail
 
-wport "$1" | xargs pkill -9
+if [[ $# -ne 1 || ! $1 =~ ^[0-9]{1,5}$ ]]; then
+    echo 'Usage: kill-port PORT (1-65535)' >&2
+    exit 2
+fi
+port=$((10#$1))
+if ((port < 1 || port > 65535)); then
+    echo 'Port must be between 1 and 65535.' >&2
+    exit 2
+fi
+command -v lsof >/dev/null || { echo 'kill-port requires lsof.' >&2; exit 1; }
+result=0
+listeners=$(lsof -nP -t -iTCP:"$port" -sTCP:LISTEN) || result=$?
+if ((result != 0 && result != 1)); then
+    exit "$result"
+fi
+if [[ -z "$listeners" ]]; then
+    echo "No visible TCP listener on port $port."
+    exit 0
+fi
+listener_pids=()
+while IFS= read -r listener_pid; do
+    [[ "$listener_pid" =~ ^[1-9][0-9]*$ ]] || { echo 'Invalid PID returned by lsof.' >&2; exit 1; }
+    listener_pids+=("$listener_pid")
+done < <(printf '%s\n' "$listeners" | sort -u)
+kill -KILL -- "${listener_pids[@]}"

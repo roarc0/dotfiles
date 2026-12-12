@@ -8,14 +8,30 @@ script in this directory.
 | --- | --- |
 | DNS and service HTTPS | `check-network.sh` (`--check` or `--fix`) |
 | Media disk permissions and export repair | `setup-media-disk.sh` (root required) |
+| DuckDNS user service and timer | `setup-duckdns.sh` (installs without enabling) |
 | Shell setup | `setup-oh-my-zsh.sh`, `setup-zim.sh` |
 | npm tools | `setup-npm.sh` (uses the shell environment's `install_link`) |
 | Boot and temporary filesystem settings | `setup-grub.sh`, `setup-systemd.sh` (root required) |
 | Desktop configuration | `setup-sway.sh`, `gnome-setup.sh` |
+| Debian Wireshark capture permissions | `setup-wireshark-debian.sh` |
 | System service templates/installers | `systemd/` |
 
 Tests live in `../tests/`. Shared shell functions and aliases live in
 `../dotfiles/shell/`; normal command entrypoints remain in `../bin/`.
+
+## DuckDNS
+
+Run `./setup/setup-duckdns.sh` from the repo root, then fill in
+`~/.config/duckdns/duckdns.env` with your subdomain and account token. The file is
+created with mode `0600`; keep it outside version control. The updater is
+`bin/duckdns`, using environment variables rather than command-line credentials.
+It verifies HTTPS certificates and treats a DuckDNS `KO` response as a failure.
+
+Enable updates explicitly with `systemctl --user enable --now duckdns.timer`.
+The timer updates every 30 minutes. Use `journalctl --user -u duckdns.service`
+to inspect results, or `systemctl --user disable --now duckdns.timer` to stop
+scheduled updates. User lingering is needed for updates outside login sessions.
+The native user service replaces the old system updater and container variants.
 
 ## Review notes
 
@@ -26,6 +42,4 @@ Tests live in `../tests/`. Shared shell functions and aliases live in
   `nethealth.timer` currently refers to `healthcheck.service`, which is not supplied
   here; review that mismatch before enabling it. The network restart timer also
   deliberately restarts NetworkManager on a failed connectivity check.
-- Storage and container workflows remain under `../scripts/`. Its `old/` tools
-  are retained until their users and replacements are established; their age alone
-  is not evidence that they can be deleted.
+- Storage and container workflows remain under `../scripts/`.

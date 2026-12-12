@@ -35,7 +35,7 @@ setup/            # Installation, configuration, and repair entrypoints
   systemd/        # System service templates and their installers
 tests/            # Setup and system-check regression tests
 apps/             # App containers, configuration, and lifecycle scripts
-scripts/          # Storage/container workflows and legacy utilities
+scripts/          # Storage and container workflows
 os/               # OS/distro-specific overlays
   linux/          # Generic Linux profile/bin (always loaded on Linux)
   macos/          # macOS profile/bin

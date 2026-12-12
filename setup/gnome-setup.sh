@@ -6,8 +6,6 @@ gsettings set org.gnome.desktop.interface text-scaling-factor 1.2
 # Shrink Nautilus icon/list label text only, without touching global scaling.
 # Uses GTK4 CSS targeting Nautilus canvas item labels.
 mkdir -p ~/.config/gtk-4.0
-
-mkdir -p ~/.config/gtk-4.0
 cat > ~/.config/gtk-4.0/gtk.css << 'EOF'
 /* Nautilus: file/folder labels in icon view */
 .icon-ui-labels-box label {
