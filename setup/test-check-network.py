@@ -34,10 +34,15 @@ else:
     cases = [
         ({}, True),
         ({"TCP": {"443": {"HTTPS": True}}, "Web": {hostname + ":443": {
+            "Handlers": {"/": {"Proxy": "http://127.0.0.1:8080"}}}}}, True),
+        ({"TCP": {"443": {"HTTPS": True}}, "Web": {hostname + ":443": {
             "Handlers": {"/": {"Proxy": "http://127.0.0.1:8989"}}}}}, True),
         ({"Web": {hostname + ":443": {"Handlers": {
             "/": {"Proxy": "http://127.0.0.1:8123"}}}}}, False),
         ({"TCP": {"443": {"TCPForward": "127.0.0.1:8443"}}}, False),
+        ({"Web": {hostname + ":8989": {"Handlers": {
+            "/": {"Proxy": "http://127.0.0.1:8123"}}}}}, False),
+        ({"TCP": {"4080": {"TCPForward": "127.0.0.1:8443"}}}, False),
     ]
     for config, reaches_sudo in cases:
         log = work / "sudo.log"

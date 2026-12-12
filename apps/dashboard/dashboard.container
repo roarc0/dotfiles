@@ -1,0 +1,12 @@
+[Unit]
+Description=Service dashboard
+
+[Container]
+Image=docker.io/library/nginx:alpine
+ContainerName=dashboard
+AutoUpdate=registry
+PublishPort=127.0.0.1:8080:80
+Volume=%h/env/apps/dashboard/index.html:/usr/share/nginx/html/index.html:ro
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Pulse · Services</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #23332f; background: #f5f6f2; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    a { color: inherit; }
+    .shell { max-width: 1160px; margin: auto; padding: 0 36px; }
+    header { border-bottom: 1px solid #dfe4db; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; min-height: 84px; gap: 20px; }
+    .brand { display: flex; align-items: center; gap: 12px; font-size: 19px; font-weight: 720; letter-spacing: -.5px; }
+    .brand-mark { width: 30px; height: 30px; border-radius: 9px; background: #244e41; display: grid; place-items: center; color: white; font-size: 19px; font-weight: 500; }
+    .host { font-size: 12px; color: #59665f; font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
+    main { padding-top: 54px !important; padding-bottom: 42px !important; }
+    .eyebrow { text-transform: uppercase; letter-spacing: 2px; font-size: 11px; font-weight: 700; color: #5a7468; margin: 0 0 12px; }
+    h1 { font-size: clamp(32px, 5vw, 46px); letter-spacing: -1.9px; font-weight: 650; line-height: 1.15; margin: 0; }
+    .intro { margin: 15px 0 30px; font-size: 15px; color: #65716b; line-height: 1.6; }
+    nav { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 40px; }
+    nav a { text-decoration: none; padding: 8px 14px; border: 1px solid #dce2d7; border-radius: 7px; color: #4a5e53; font-size: 12px; background: #fafbf8; }
+    nav a:hover { background: #e7ede2; }
+    section { scroll-margin-top: 24px; margin-bottom: 34px; }
+    .section-heading { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; }
+    h2 { font-size: 14px; font-weight: 650; margin: 0; }
+    .section-heading span { font-size: 10px; color: #65716b; background: #e7ebe3; padding: 3px 7px; border-radius: 4px; }
+    .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .card { position: relative; display: block; min-height: 172px; text-decoration: none; padding: 23px; border: 1px solid #dfe5da; border-radius: 12px; background: #fff; transition: border-color .15s, box-shadow .15s, transform .15s; }
+    .card:hover { border-color: #8ca993; box-shadow: 0 7px 22px #244e410b; transform: translateY(-2px); }
+    a:focus-visible { outline: 3px solid #31785e; outline-offset: 4px; }
+    .icon { width: 37px; height: 37px; display: grid; place-items: center; border-radius: 10px; margin-bottom: 18px; font-size: 15px; font-weight: 700; letter-spacing: -.5px; color: #37624c; background: #edf3e6; }
+    #downloads .icon { color: #496183; background: #ecf1f8; }
+    #home .icon { color: #856742; background: #f6f0e5; }
+    .arrow { position: absolute; top: 24px; right: 23px; color: #819087; font-size: 18px; }
+    h3 { margin: 0 0 7px; font-size: 16px; font-weight: 650; letter-spacing: -.3px; }
+    .card p { font-size: 12px; color: #68766d; line-height: 1.5; margin: 0; }
+    .port { position: absolute; bottom: 23px; right: 23px; color: #6a796f; font-size: 10px; font-family: ui-monospace, monospace; }
+    .card p { padding-right: 36px; }
+    .note { font-size: 11px; color: #6c776e; line-height: 1.7; margin: 12px 0 0; }
+    footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding-top: 22px; border-top: 1px solid #dfe4db; font-size: 11px; color: #6c776e; }
+    footer span:first-child { color: #42634d; }
+    @media (max-width: 760px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .shell { padding: 0 22px; } .topbar { min-height: 72px; } main { padding-top: 36px !important; } }
+    @media (max-width: 480px) { .grid { grid-template-columns: 1fr; } .card { min-height: 152px; padding: 20px; } .icon { margin-bottom: 13px; } .host { max-width: 180px; text-align: right; font-size: 10px; } .intro { max-width: 270px; } }
+    @media (prefers-reduced-motion: reduce) { .card { transition: none; } .card:hover { transform: none; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="shell topbar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">p</span> pulse<span style="color:#a7afa5;font-weight:400">/</span><span style="font-weight:450;color:#65716b;font-size:14px">services</span></div>
+      <div class="host">pulse.rat-gorgon.ts.net</div>
+    </div>
+  </header>
+  <main class="shell">
+    <p class="eyebrow">Your home server</p>
+    <h1>Everything in its place.</h1>
+    <p class="intro">A small directory for the services running on Pulse.</p>
+    <nav aria-label="Service groups"><a href="#media">Media library</a><a href="#downloads">Downloads</a><a href="#home">Home &amp; system</a></nav>
+
+    <section id="media" aria-labelledby="media-heading">
+      <div class="section-heading"><h2 id="media-heading">Media library</h2><span>03</span></div>
+      <div class="grid">
+        <a class="card" href="https://pulse.rat-gorgon.ts.net:8989/"><span class="icon" aria-hidden="true">So</span><span class="arrow" aria-hidden="true">↗</span><h3>Sonarr</h3><p>Series &amp; anime</p><span class="port">:8989</span></a>
+        <a class="card" href="http://pulse.rat-gorgon.ts.net:7878/"><span class="icon" aria-hidden="true">Ra</span><span class="arrow" aria-hidden="true">↗</span><h3>Radarr</h3><p>Movies &amp; collections</p><span class="port">:7878</span></a>
+        <a class="card" href="http://pulse.rat-gorgon.ts.net:8096/"><span class="icon" aria-hidden="true">Je</span><span class="arrow" aria-hidden="true">↗</span><h3>Jellyfin</h3><p>Watch your media</p><span class="port">:8096</span></a>
+      </div>
+    </section>
+
+    <section id="downloads" aria-labelledby="downloads-heading">
+      <div class="section-heading"><h2 id="downloads-heading">Downloads</h2><span>03</span></div>
+      <div class="grid">
+        <a class="card" href="http://pulse.rat-gorgon.ts.net:9091/transmission/web/"><span class="icon" aria-hidden="true">Tr</span><span class="arrow" aria-hidden="true">↗</span><h3>Transmission</h3><p>Torrents &amp; transfers</p><span class="port">:9091</span></a>
+        <a class="card" href="http://pulse.rat-gorgon.ts.net:9696/"><span class="icon" aria-hidden="true">Pr</span><span class="arrow" aria-hidden="true">↗</span><h3>Prowlarr</h3><p>Indexers &amp; search</p><span class="port">:9696</span></a>
+        <a class="card" href="https://pulse.rat-gorgon.ts.net:4080/"><span class="icon" aria-hidden="true">ML</span><span class="arrow" aria-hidden="true">↗</span><h3>MLDonkey</h3><p>P2P downloads</p><span class="port">:4080</span></a>
+      </div>
+    </section>
+
+    <section id="home" aria-labelledby="home-heading">
+      <div class="section-heading"><h2 id="home-heading">Home &amp; system</h2><span>03</span></div>
+      <div class="grid">
+        <a class="card" href="http://pulse.rat-gorgon.ts.net:8123/"><span class="icon" aria-hidden="true">HA</span><span class="arrow" aria-hidden="true">↗</span><h3>Home Assistant</h3><p>Devices &amp; automations</p><span class="port">:8123</span></a>
+        <a class="card" href="http://pulse.rat-gorgon.ts.net:8384/"><span class="icon" aria-hidden="true">Sy</span><span class="arrow" aria-hidden="true">↗</span><h3>Syncthing</h3><p>Files across your devices</p><span class="port">:8384</span></a>
+        <a class="card" href="https://pulse.rat-gorgon.ts.net:9443/"><span class="icon" aria-hidden="true">Po</span><span class="arrow" aria-hidden="true">↗</span><h3>Portainer</h3><p>Containers &amp; infrastructure</p><span class="port">:9443</span></a>
+      </div>
+      <p class="note">Jellyfin and Portainer are configured but currently stopped. This directory does not monitor live status.</p>
+    </section>
+    <footer><span>Pulse · Private service directory</span><span>Each service opens on its own port.</span></footer>
+  </main>
+</body>
+</html>

@@ -92,17 +92,21 @@ dotfiles-doctor
 dotfiles-doctor --fix
 ```
 
-Check Linux DNS, Tailscale, Chrome DNS policy, and Sonarr HTTPS:
+Install the small service dashboard, then check Linux DNS and service HTTPS:
 
 ```bash
+./apps/dashboard/run.sh install
 ./setup/check-network.sh
 ./setup/check-network.sh --fix
 ```
 
 `--fix` requests sudo, repairs the systemd-resolved symlink if needed, makes
-Chrome use system DNS, and enables persistent Tailscale Serve HTTPS for Sonarr
-on port 443. Use the printed `https://<machine>.<tailnet>.ts.net/` URL, without
-`:8989`. VPN profiles and Chrome Enhanced Protection are preserved. Chrome's
+Chrome use system DNS, and enables persistent Tailscale Serve HTTPS for the
+dashboard on port 443, Sonarr on 8989, and MLDonkey on 4080. The main
+`https://<machine>.<tailnet>.ts.net/` address opens the dashboard; each app keeps
+its own port. The script restarts Sonarr with its HTTP backend on loopback so
+Tailscale can handle HTTPS on 8989. Other app links use their existing protocols.
+VPN profiles and Chrome Enhanced Protection are preserved. Chrome's
 custom Secure DNS is disabled through a local policy so private VPN names can
 resolve; reload `chrome://policy` afterward. Chrome will display its managed
 browser indicator. Remove `/etc/opt/chrome/policies/managed/90-env-system-dns.json`

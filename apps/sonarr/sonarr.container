@@ -12,7 +12,7 @@ Environment=PUID=1000
 Environment=PGID=1000
 # Tailscale Serve reaches Sonarr through Podman's media network.
 Environment=SONARR__SERVER__TRUSTEDNETWORKS=10.89.0.0/24
-PublishPort=8989:8989
+PublishPort=127.0.0.1:8989:8989
 Volume=%h/env/apps/sonarr/config:/config
 Volume=%h/downloads/torrents:/downloads
 Volume=/mnt/data/media:/media

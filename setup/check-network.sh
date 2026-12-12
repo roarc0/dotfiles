@@ -21,20 +21,24 @@ print(name)
 ')
 ts_ip=$(tailscale ip -4)
 policy=/etc/opt/chrome/policies/managed/90-env-system-dns.json
-target=http://127.0.0.1:8989
+target=http://127.0.0.1:8080
+sonarr=http://127.0.0.1:8989
 
 if [ "$mode" = --fix ]; then
-    echo "Repair system DNS if needed, make Chrome use it, and enable Sonarr HTTPS."
+    echo "Repair system DNS if needed and enable the dashboard and service HTTPS links."
     echo "Chrome Enhanced Protection and VPN profiles are left intact."
     curl --fail --silent --show-error --max-time 10 --output /dev/null "$target"
-    # Do not replace an unrelated service already using the HTTPS root path.
+    curl --fail --silent --show-error --max-time 10 --output /dev/null "$sonarr"
+    # Allow migrating our old Sonarr landing page, but preserve unrelated services.
     tailscale serve status --json | python3 -c '
 import json, sys
 s = json.load(sys.stdin)
-handler = s.get("Web", {}).get(sys.argv[1] + ":443", {}).get("Handlers", {}).get("/")
-assert handler is None or handler == {"Proxy": sys.argv[2]}, "HTTPS / already serves another target"
-tcp = s.get("TCP", {}).get("443")
-assert tcp is None or tcp == {"HTTPS": True}, "Port 443 already has another forwarding rule"
+for port, targets in [(443, [sys.argv[2], "http://127.0.0.1:8989"]),
+                      (8989, ["http://127.0.0.1:8989"]), (4080, ["http://127.0.0.1:4080"])]:
+    handler = s.get("Web", {}).get(f"{sys.argv[1]}:{port}", {}).get("Handlers", {}).get("/")
+    assert handler is None or handler in [{"Proxy": t} for t in targets], f"HTTPS :{port} already serves another target"
+    tcp = s.get("TCP", {}).get(str(port))
+    assert tcp is None or tcp == {"HTTPS": True}, f"Port {port} already has another forwarding rule"
 ' "$ts_host" "$target"
 
     sudo -v
@@ -55,6 +59,11 @@ assert tcp is None or tcp == {"HTTPS": True}, "Port 443 already has another forw
         sudo install -D --backup=numbered -m 644 "$tmp/chrome.json" "$policy"
     fi
     sudo resolvectl flush-caches
+    # Free Sonarr's Tailscale-facing port for TLS; its backend stays on loopback.
+    systemctl --user daemon-reload
+    systemctl --user restart sonarr
+    sudo tailscale serve --bg --yes --https=8989 "$sonarr"
+    sudo tailscale serve --bg --yes --https=4080 http://127.0.0.1:4080
     sudo tailscale serve --bg --yes --https=443 "$target"
     echo "In Chrome, open chrome://policy and Reload policies; DnsOverHttpsMode should be off."
     echo "This local policy makes Chrome show 'Managed by your organization'."
@@ -86,17 +95,26 @@ import json, sys
 with open(sys.argv[1]) as f:
     assert json.load(f) == {"DnsOverHttpsMode": "off"}, "Unexpected Chrome DNS policy"
 ' "$policy"
-check "Sonarr responds locally" curl --fail --silent --show-error --max-time 10 --output /dev/null "$target"
+check "Dashboard responds locally" curl --fail --silent --show-error --max-time 10 --output /dev/null "$target"
+check "Sonarr responds locally" curl --fail --silent --show-error --max-time 10 --output /dev/null "$sonarr"
 # Initial ACME certificate issuance can take longer than a normal TLS handshake.
-check "Sonarr HTTPS certificate and response" curl --fail --silent --show-error --location --proto-redir '=https' \
+dashboard_https() {
+    local page
+    page=$(curl --fail --silent --show-error --location --proto-redir '=https' \
+        --retry 2 --retry-all-errors --retry-delay 2 --retry-max-time 120 --connect-timeout 45 --max-time 60 \
+        "https://$ts_host/") || return 1
+    [[ "$page" == *'<title>Pulse · Services</title>'* ]]
+}
+check "Dashboard HTTPS certificate and page" dashboard_https
+check "Sonarr HTTPS certificate and login" curl --fail --silent --show-error --location --proto-redir '=https' \
     --retry 2 --retry-all-errors --retry-delay 2 --retry-max-time 120 --connect-timeout 45 --max-time 60 \
-    --output /dev/null "https://$ts_host/"
+    --output /dev/null "https://$ts_host:8989/"
 
 echo "Active connections (inactive VPNs are not connected by this check):"
 nmcli -f NAME,TYPE,DEVICE connection show --active
 resolvectl status
 tailscale serve status
-printf '\nSonarr URL: https://%s/\n' "$ts_host"
+printf '\nDashboard: https://%s/\nSonarr: https://%s:8989/\n' "$ts_host" "$ts_host"
 if [ "$failed" -ne 0 ]; then
     echo "Checks failed. Run $0 --fix, then reload Chrome policies and check again." >&2
 fi
