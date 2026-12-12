@@ -1,5 +1,5 @@
 #!/bin/sh
-. "$ENV_HOME"/dotfiles/shell/functions.sh
+. "$ENV_HOME"/lib/shell.sh
 . /etc/portage/make.conf
 
 mv "$1" "${DISTDIR}"

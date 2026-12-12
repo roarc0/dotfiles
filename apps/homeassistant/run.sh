@@ -2,19 +2,13 @@
 set -e
 
 APP_DIR="$(cd "$(dirname "$0")" && pwd)"
-. "$APP_DIR/../lib.sh"
+. "$APP_DIR/../../lib/apps.sh"
 NAME=homeassistant
 IMAGE=ghcr.io/home-assistant/home-assistant:stable
 QUADLET_DIR="$HOME/.config/containers/systemd"
 
 setup() {
     mkdir -p "$APP_DIR/config"
-}
-
-link_quadlet() {
-    mkdir -p "$QUADLET_DIR"
-    ln -sf "$APP_DIR/$NAME.container" "$QUADLET_DIR/$NAME.container"
-    systemctl --user daemon-reload
 }
 
 install_panasonic_cc() {
@@ -37,25 +31,17 @@ case "$1" in
         fi
         setup
         install_panasonic_cc
-        podman pull "$IMAGE"
-        link_quadlet
-        systemctl --user start $NAME
+        install_app
         wait_http http://localhost:8123
         echo "ready at http://localhost:8123"
         echo "Panasonic CC integration installed — add it via Settings → Devices & Services → Add Integration → Panasonic Comfort Cloud"
         echo "credentials in $APP_DIR/.env"
         ;;
     stop)
-        systemctl --user stop $NAME 2>/dev/null || true
-        systemctl --user disable $NAME 2>/dev/null || true
-        rm -f "$QUADLET_DIR/$NAME.container"
-        systemctl --user daemon-reload
-        podman rm -f $NAME 2>/dev/null || true
+        remove_app
         ;;
     update)
-        podman pull "$IMAGE"
-        link_quadlet
-        systemctl --user restart $NAME
+        update_app
         ;;
     *)
         echo "$NAME — podman quadlet service"

@@ -9,7 +9,7 @@ cutter bind $mod+shift+r exec "$HOME/.config/cardboard/cardboardrc"
 cutter bind $mod+return exec foot
 cutter bind $mod+space exec ulauncher
 cutter bind $mod+s exec "$HOME/env/bin/screenshot"
-cutter bind $mod+shift+s exec "$HOME/env/bin/screenshot_sel"
+cutter bind $mod+shift+s exec "$HOME/env/bin/screenshot-region"
 
 cutter bind $mod+left focus left
 cutter bind $mod+right focus right

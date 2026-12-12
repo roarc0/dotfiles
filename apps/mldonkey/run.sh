@@ -2,7 +2,7 @@
 set -e
 
 APP_DIR="$(cd "$(dirname "$0")" && pwd)"
-. "$APP_DIR/../lib.sh"
+. "$APP_DIR/../../lib/apps.sh"
 NAME=mldonkey
 IMAGE=docker.io/carlonluca/mldonkey:latest
 QUADLET_DIR="$HOME/.config/containers/systemd"
@@ -15,12 +15,6 @@ setup() {
         target="${f%.example}"
         [ -f "$target" ] || cp "$f" "$target"
     done
-}
-
-link_quadlet() {
-    mkdir -p "$QUADLET_DIR"
-    ln -sf "$APP_DIR/$NAME.container" "$QUADLET_DIR/$NAME.container"
-    systemctl --user daemon-reload
 }
 
 # Write USER's password hash straight into users.ini while mlnet is stopped.
@@ -59,9 +53,7 @@ case "$1" in
         [ -z "$first" ] || pass=$(ask_secret "$NAME password for admin")
         setup
         [ -z "$first" ] || write_hash admin "$pass"
-        podman pull "$IMAGE"
-        link_quadlet
-        systemctl --user start $NAME
+        install_app
         ;;
     start)
         systemctl --user start $NAME
@@ -117,16 +109,10 @@ case "$1" in
         echo "cleaned partials, temp, backups, logs"
         ;;
     remove)
-        systemctl --user stop $NAME 2>/dev/null || true
-        systemctl --user disable $NAME 2>/dev/null || true
-        rm -f "$QUADLET_DIR/$NAME.container"
-        systemctl --user daemon-reload
-        podman rm -f $NAME 2>/dev/null || true
+        remove_app
         ;;
     update)
-        podman pull "$IMAGE"
-        link_quadlet
-        systemctl --user restart $NAME
+        update_app
         ;;
     *)
         echo "$NAME — podman quadlet service"

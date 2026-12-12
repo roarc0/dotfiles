@@ -2,7 +2,7 @@
 set -e
 
 APP_DIR="$(cd "$(dirname "$0")" && pwd)"
-. "$APP_DIR/../lib.sh"
+. "$APP_DIR/../../lib/apps.sh"
 NAME=jellyfin
 IMAGE=lscr.io/linuxserver/jellyfin:latest
 QUADLET_DIR="$HOME/.config/containers/systemd"
@@ -11,21 +11,13 @@ setup() {
     mkdir -p ~/downloads/torrents ~/media/tv ~/media/movies "$APP_DIR/config"
 }
 
-link_quadlet() {
-    mkdir -p "$QUADLET_DIR"
-    ln -sf "$APP_DIR/$NAME.container" "$QUADLET_DIR/$NAME.container"
-    systemctl --user daemon-reload
-}
-
 case "$1" in
     install)
         # first install (no db yet): ask for the admin password, run the startup wizard via API
         first=; podman unshare test -f "$APP_DIR/config/data/data/jellyfin.db" || first=1
         [ -z "$first" ] || pass=$(ask_secret "$NAME password for admin")
         setup
-        podman pull "$IMAGE"
-        link_quadlet
-        systemctl --user start $NAME
+        install_app
         if [ -n "$first" ]; then
             u=http://localhost:8096
             wait_http "$u/System/Info/Public"
@@ -38,16 +30,10 @@ case "$1" in
         fi
         ;;
     stop)
-        systemctl --user stop $NAME 2>/dev/null || true
-        systemctl --user disable $NAME 2>/dev/null || true
-        rm -f "$QUADLET_DIR/$NAME.container"
-        systemctl --user daemon-reload
-        podman rm -f $NAME 2>/dev/null || true
+        remove_app
         ;;
     update)
-        podman pull "$IMAGE"
-        link_quadlet
-        systemctl --user restart $NAME
+        update_app
         ;;
     *)
         echo "$NAME — podman quadlet service"

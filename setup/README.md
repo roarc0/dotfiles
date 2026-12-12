@@ -11,12 +11,12 @@ script in this directory.
 | DuckDNS user service and timer | `setup-duckdns.sh` (installs without enabling) |
 | Shell setup | `setup-oh-my-zsh.sh`, `setup-zim.sh` |
 | npm tools | `setup-npm.sh` (uses the shell environment's `install_link`) |
-| Boot and temporary filesystem settings | `setup-grub.sh`, `setup-systemd.sh` (root required) |
-| Desktop configuration | `setup-sway.sh`, `gnome-setup.sh` |
+| Boot and temporary filesystem settings | `setup-grub.sh`, `setup-tmpfs.sh` (root required) |
+| Desktop configuration | `setup-sway.sh`, `setup-gnome-text.sh` |
 | Debian Wireshark capture permissions | `setup-wireshark-debian.sh` |
 | System service templates/installers | `systemd/` |
 
-Tests live in `../tests/`. Shared shell functions and aliases live in
+Tests live in `../tests/`. Shared functions live in `../lib/` and shell aliases in
 `../dotfiles/shell/`; normal command entrypoints remain in `../bin/`.
 
 ## DuckDNS
@@ -35,7 +35,7 @@ The native user service replaces the old system updater and container variants.
 
 ## Review notes
 
-- `gnome-setup.sh` adjusts text scaling and replaces the GTK4 CSS file;
+- `setup-gnome-text.sh` adjusts text scaling and replaces the GTK4 CSS file;
   `../bin/setup-gnome` applies broader desktop preferences and installs a font.
   They remain separate because combining them would change what each command does.
 - `systemd/` contains legacy templates, not automatically enabled services.

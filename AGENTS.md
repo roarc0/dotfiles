@@ -30,5 +30,7 @@ services exposed clearly, securely, and reliably.
 - Validate changes with relevant tests and live read-only checks when possible.
   State what remains unverified. Do not disrupt running services just to test
   them without authorization.
+- Respect macOS and Linux distro differences. Keep shared helpers portable to
+  their supported shells and make platform-specific dependencies explicit.
 - Commit completed changes when requested, verify that no secrets are staged,
   and report the commit. Do not push without authorization.

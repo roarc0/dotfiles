@@ -1,0 +1,39 @@
+# Gentoo system updates
+
+Run `usys` as your normal user; individual system steps request sudo, while
+Flatpak user updates run under your account. `usys --help` shows usage.
+The updater shows purple numbered headings, elapsed times, and a final summary. Output
+has no color when redirected or when `NO_COLOR` is set.
+
+The existing maintenance sequence includes a hard reset and clean of
+`/var/lib/repos/gentoo`, interactive package updates and configuration review,
+Portage maintenance, distfile/package cleanup, and Flatpak updates. Local edits
+and untracked files in the Gentoo tree can be discarded. The script verifies
+the repository location before resetting it; if verification fails, reset and
+clean are skipped. Other failed steps are listed with their exit codes, and
+maintenance continues, including cleanup after an unsuccessful upgrade.
+The final summary counts successes, failures, and skipped steps; the script
+exits 1 if any step failed. Ctrl-C still stops the run. Completed steps are
+not rolled back or automatically skipped on the next run.
+Account and group checks are read-only. `pwck --quiet` suppresses advisory
+warnings such as missing service-account home directories; account database
+errors are still reported as failed steps.
+
+Before package updates and metadata repair, `usys` runs `getuto` and restores
+verification access to `/etc/portage/gnupg`: directory mode `755`, with read
+access to `pubring.kbx` and `trustdb.gpg`. Portage verifies signatures as an
+unprivileged user, so mode `700` blocks verification even when invoked with
+sudo. The permission changes are not recursive: private keys and the local
+trust-key password retain their existing permissions. Signature verification
+remains enabled. To reapply just this repair, run:
+
+```bash
+sudo getuto
+sudo chmod 755 /etc/portage/gnupg
+sudo chmod a+r /etc/portage/gnupg/pubring.kbx /etc/portage/gnupg/trustdb.gpg
+```
+
+The source is `os/gentoo/bin/usys`, already on PATH through the Gentoo overlay;
+no separate installation is needed after updating this checkout. Validate with
+`bash -n os/gentoo/bin/usys` and `python3 tests/test-usys.py` as a normal user.
+The regression test mocks privileged commands and does not update the host.

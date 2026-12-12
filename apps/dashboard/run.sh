@@ -2,15 +2,14 @@
 set -e
 
 APP_DIR="$(cd "$(dirname "$0")" && pwd)"
+. "$APP_DIR/../../lib/apps.sh"
+NAME=dashboard
+IMAGE=docker.io/library/nginx:alpine
 QUADLET_DIR="$HOME/.config/containers/systemd"
 
 case "$1" in
     install|update)
-        podman pull docker.io/library/nginx:alpine
-        mkdir -p "$QUADLET_DIR"
-        ln -sf "$APP_DIR/dashboard.container" "$QUADLET_DIR/dashboard.container"
-        systemctl --user daemon-reload
-        systemctl --user restart dashboard
+        update_app
         ;;
     stop)
         systemctl --user stop dashboard

@@ -2,7 +2,7 @@
 set -e
 
 APP_DIR="$(cd "$(dirname "$0")" && pwd)"
-. "$APP_DIR/../lib.sh"
+. "$APP_DIR/../../lib/apps.sh"
 NAME=transmission
 IMAGE=lscr.io/linuxserver/transmission:latest
 QUADLET_DIR="$HOME/.config/containers/systemd"
@@ -14,12 +14,6 @@ setup() {
     fi
 }
 
-link_quadlet() {
-    mkdir -p "$QUADLET_DIR"
-    ln -sf "$APP_DIR/$NAME.container" "$QUADLET_DIR/$NAME.container"
-    systemctl --user daemon-reload
-}
-
 case "$1" in
     install)
         # first install (no settings.json yet): ask for the web password, store USER/PASS in gitignored .env.
@@ -29,21 +23,13 @@ case "$1" in
             (umask 077; printf 'USER=admin\nPASS=%s\n' "$pass" > "$APP_DIR/.env")   # keys as in .env.example
         fi
         setup
-        podman pull "$IMAGE"
-        link_quadlet
-        systemctl --user start $NAME
+        install_app
         ;;
     stop)
-        systemctl --user stop $NAME 2>/dev/null || true
-        systemctl --user disable $NAME 2>/dev/null || true
-        rm -f "$QUADLET_DIR/$NAME.container"
-        systemctl --user daemon-reload
-        podman rm -f $NAME 2>/dev/null || true
+        remove_app
         ;;
     update)
-        podman pull "$IMAGE"
-        link_quadlet
-        systemctl --user restart $NAME
+        update_app
         ;;
     *)
         echo "$NAME — podman quadlet service"

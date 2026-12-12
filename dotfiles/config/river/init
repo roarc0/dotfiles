@@ -10,7 +10,7 @@ riverctl border-width 2
 
 riverctl map normal $mod+Shift S spawn ~/env/bin/start-launcher
 riverctl map normal $mod+Shift x spawn ~/env/bin/start-lockscreen
-riverctl map normal $mod P spawn ~/env/bin/screenshot_sel
+riverctl map normal $mod P spawn ~/env/bin/screenshot-region
 
 # Set keyboard repeat rate
 riverctl set-repeat 50 300

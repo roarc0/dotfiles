@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-. "$ENV_HOME"/dotfiles/shell/functions.sh
+. "$ENV_HOME"/lib/shell.sh
 
 c=0
 world=$(cat /var/lib/portage/world)

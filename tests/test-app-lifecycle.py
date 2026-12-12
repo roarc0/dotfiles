@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""Exercise every app lifecycle using disposable links and mocked service commands."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+root = Path(__file__).resolve().parents[1]
+mock = r'''#!/usr/bin/env python3
+import json, os, sys
+from pathlib import Path
+name = Path(sys.argv[0]).name
+args = sys.argv[1:]
+with open(os.environ['APP_CALLS'], 'a') as log:
+    log.write(json.dumps([name, *args]) + '\n')
+fail = os.environ.get('APP_FAIL', '')
+if name == 'podman' and args[0] == 'pull' and fail == 'pull': sys.exit(17)
+if name == 'systemctl' and args[1] == 'daemon-reload' and fail == 'reload': sys.exit(18)
+if name == 'systemctl' and args[1] == 'stop' and fail == 'stop': sys.exit(19)
+'''
+with tempfile.TemporaryDirectory() as directory:
+    work = Path(directory)
+    for name in ['podman', 'systemctl']:
+        command = work / name
+        command.write_text(mock)
+        command.chmod(0o755)
+    test_home = work / 'home'
+    units = test_home / '.config/containers/systemd'
+    units.mkdir(parents=True)
+    log = work / 'calls'
+    env = dict(os.environ, HOME=str(test_home), PATH=f'{work}:{os.environ["PATH"]}', APP_CALLS=str(log))
+    for entrypoint in sorted((root / 'apps').glob('*/run.sh')):
+        name = entrypoint.parent.name
+        source = entrypoint.with_name(f'{name}.container')
+        image = next(line.removeprefix('Image=') for line in source.read_text().splitlines() if line.startswith('Image='))
+        link = units / f'{name}.container'
+        for action, failure in [('update', ''), ('update', 'pull'), ('update', 'reload'),
+                                ('stop', ''), ('stop', 'stop')]+([('remove', ''), ('remove', 'stop')] if name == 'mldonkey' else []):
+            link.unlink(missing_ok=True)
+            link.symlink_to(source)
+            log.write_text('')
+            result = subprocess.run(['sh', str(entrypoint), action], env=dict(env, APP_FAIL=failure),
+                                    capture_output=True, text=True, timeout=5)
+            calls = [json.loads(line) for line in log.read_text().splitlines()]
+            if action == 'update':
+                expected = [['podman', 'pull', image]]
+                if failure != 'pull': expected.append(['systemctl', '--user', 'daemon-reload'])
+                if not failure: expected.append(['systemctl', '--user', 'restart', name])
+                status = {'':0, 'pull':17, 'reload':18}[failure]
+                assert link.resolve() == source
+            elif action == 'stop' and name in ['dashboard', 'mldonkey']:
+                expected = [['systemctl', '--user', 'stop', name]]
+                status = 19 if failure else 0
+                assert link.is_symlink(), 'Stop-only app was uninstalled'
+            else:
+                expected = [['systemctl', '--user', 'stop', name], ['systemctl', '--user', 'disable', name],
+                            ['systemctl', '--user', 'daemon-reload'], ['podman', 'rm', '-f', name]]
+                status = 0
+                assert not link.is_symlink(), 'Removal left the Quadlet installed'
+            assert calls == expected, (name, action, failure, calls)
+            assert result.returncode == status, (name, action, failure, result.stderr)
+
+    log.write_text('')
+    result = subprocess.run(['sh', '-c', 'set -e; . "$1"; install_app', 'sh', str(root / 'lib/apps.sh')],
+                            env=dict(env, NAME='dashboard', IMAGE='docker.io/library/nginx:alpine',
+                                     APP_DIR=str(root / 'apps/dashboard'), QUADLET_DIR=str(units)),
+                            capture_output=True, text=True, timeout=5)
+    assert result.returncode == 0, result.stderr
+    assert [json.loads(line) for line in log.read_text().splitlines()] == [
+        ['podman','pull','docker.io/library/nginx:alpine'], ['systemctl','--user','daemon-reload'],
+        ['systemctl','--user','start','dashboard'],
+    ]
+print('PASS: all app updates/stops/removal variants, installation order, and failure propagation; no live services touched')

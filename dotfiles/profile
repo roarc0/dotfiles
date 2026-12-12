@@ -51,9 +51,10 @@ if [ -n "${ENV_HOME:-}" ]; then
     export ENV_FILE
 
     # Local aliases/functions first.
-    for script in aliases.sh aliases-k8s.sh aliases-docker.sh functions.sh; do
+    for script in aliases.sh aliases-k8s.sh aliases-docker.sh; do
         [ -f "$ENV_HOME/dotfiles/shell/$script" ] && . "$ENV_HOME/dotfiles/shell/$script"
     done
+    [ -f "$ENV_HOME/lib/shell.sh" ] && . "$ENV_HOME/lib/shell.sh"
 fi
 
 # Detect OS and load OS/distro overlays.

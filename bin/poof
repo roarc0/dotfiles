@@ -1,7 +1,7 @@
 #!/bin/sh
 # description: poweroff if host is down
 
-. "$ENV_HOME"/dotfiles/shell/functions.sh
+. "$ENV_HOME"/lib/shell.sh
 
 run_as_root "$*"
 

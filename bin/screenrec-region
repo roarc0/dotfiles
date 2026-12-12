@@ -1,0 +1,6 @@
+#!/bin/sh
+
+DEST=$(xdg-user-dir VIDEOS)/
+VID=$DEST/$(date +%Y-%m-%d_%H-%m-%s).mkv
+
+wf-recorder -f $VID -g"$(slurp)"

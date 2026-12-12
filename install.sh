@@ -3,7 +3,7 @@
 set -e
 
 ENV_HOME="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
-. "$ENV_HOME/dotfiles/shell/functions.sh"
+. "$ENV_HOME/lib/shell.sh"
 
 # Parse arguments
 UNINSTALL=false

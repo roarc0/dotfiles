@@ -2,16 +2,10 @@
 set -e
 
 APP_DIR="$(cd "$(dirname "$0")" && pwd)"
-. "$APP_DIR/../lib.sh"
+. "$APP_DIR/../../lib/apps.sh"
 NAME=syncthing
 IMAGE=docker.io/syncthing/syncthing:latest
 QUADLET_DIR="$HOME/.config/containers/systemd"
-
-link_quadlet() {
-    mkdir -p "$QUADLET_DIR"
-    ln -sf "$APP_DIR/$NAME.container" "$QUADLET_DIR/$NAME.container"
-    systemctl --user daemon-reload
-}
 
 case "$1" in
     install)
@@ -28,16 +22,10 @@ case "$1" in
         systemctl --user start $NAME
         ;;
     stop)
-        systemctl --user stop $NAME 2>/dev/null || true
-        systemctl --user disable $NAME 2>/dev/null || true
-        rm -f "$QUADLET_DIR/$NAME.container"
-        systemctl --user daemon-reload
-        podman rm -f $NAME 2>/dev/null || true
+        remove_app
         ;;
     update)
-        podman pull "$IMAGE"
-        link_quadlet
-        systemctl --user restart $NAME
+        update_app
         ;;
     *)
         echo "$NAME — podman quadlet service"
