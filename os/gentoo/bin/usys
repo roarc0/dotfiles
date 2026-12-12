@@ -1,20 +1,115 @@
-#!/bin/sh
-sudo env "PATH=$PATH" sh -c '
-cd /var/lib/repos/gentoo
-sudo git reset --hard origin/master
-sudo git clean -xf .
-cd -
-emerge --sync
-emerge -uaDNv --autounmask --autounmask-write --with-bdeps=y --backtrack=10 --keep-going world
-dispatch-conf
-pwck
-grpck
-emaint all -f
-chown -R root:root /etc/portage/gnupg
-chmod 700 /etc/portage/gnupg
-getuto
-update-ca-certificates
-eclean-dist -d
-emerge --depclean -av
-flatpak-update
-'
+#!/usr/bin/env bash
+set -euo pipefail
+
+case "${1:-}" in
+    -h|--help)
+        printf '%s\n' 'Usage: usys' \
+            'Run as your normal user; system maintenance uses sudo.' \
+            'Resets the Gentoo tree, updates packages, checks configuration, and cleans up.' \
+            'Continues after failures and lists them at the end (exit 1 if any failed).' \
+            'Package-manager prompts remain interactive; Ctrl-C stops the run.'
+        exit 0 ;;
+esac
+if (( $# )); then
+    printf 'Unknown argument: %s\nUsage: usys\n' "$1" >&2
+    exit 2
+fi
+if (( EUID == 0 )); then
+    printf 'Run usys as your normal user so Flatpak updates your user installation.\n' >&2
+    exit 1
+fi
+
+bold='' purple='' green='' red='' reset=''
+if [[ -t 1 && -z ${NO_COLOR+x} && ${TERM:-dumb} != dumb ]]; then
+    bold=$'\033[1m'; purple=$'\033[1;35m'; green=$'\033[32m'; red=$'\033[31m'; reset=$'\033[0m'
+fi
+completed=0
+step=0
+skipped=0
+failures=()
+last_status=0
+finished=false
+current='Starting'
+SECONDS=0
+
+summary() {
+    local status=$?
+    if $finished; then
+        local color=$green
+        (( ${#failures[@]} == 0 )) || color=$red
+        printf '\n%sDONE%s  %d succeeded, %d failed, %d skipped in %dm %ds\n' \
+            "$color" "$reset" "$completed" "${#failures[@]}" "$skipped" "$((SECONDS / 60))" "$((SECONDS % 60))"
+    else
+        printf '\n%sSTOPPED%s  %s (exit %d); %d steps completed in %dm %ds\n' \
+            "$red" "$reset" "$current" "$status" "$completed" "$((SECONDS / 60))" "$((SECONDS % 60))" >&2
+        printf 'Remaining steps were not run. Review the output above before retrying.\n' >&2
+    fi
+    if (( ${#failures[@]} )); then
+        printf '\n%sFailures:%s\n' "$red" "$reset"
+        printf '  - %s\n' "${failures[@]}"
+    fi
+}
+trap summary EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+run() {
+    current=$1
+    shift
+    local started=$SECONDS
+    step=$((step + 1))
+    last_status=0
+    printf '\n%s[%d] %s%s\n' "$purple" "$step" "$current" "$reset"
+    if "$@"; then
+        completed=$((completed + 1))
+        printf '%sOK%s  %s (%dm %ds)\n' "$green" "$reset" "$current" \
+            "$(((SECONDS - started) / 60))" "$(((SECONDS - started) % 60))"
+    else
+        last_status=$?
+        case $last_status in 130|143) exit "$last_status" ;; esac
+        failures+=("$current (exit $last_status)")
+        printf '%sFAIL%s  %s (exit %d); continuing\n' "$red" "$reset" "$current" "$last_status" >&2
+    fi
+}
+
+check_tree() {
+    local top
+    top=$(sudo git -C /var/lib/repos/gentoo rev-parse --show-toplevel) || return $?
+    # Git can discover a parent repository; never reset that by accident.
+    if [[ $top != /var/lib/repos/gentoo ]]; then
+        printf 'Refusing to reset unexpected repository: %s\n' "$top" >&2
+        return 1
+    fi
+}
+
+printf '%susys%s — Gentoo system update\n' "$bold" "$reset"
+run 'Verify Gentoo repository' check_tree
+if (( last_status == 0 )); then
+    run 'Reset Gentoo repository' sudo git -C /var/lib/repos/gentoo reset --hard origin/master
+    run 'Clean Gentoo repository' sudo git -C /var/lib/repos/gentoo clean -xf .
+else
+    for current in 'Reset Gentoo repository' 'Clean Gentoo repository'; do
+        step=$((step + 1))
+        skipped=$((skipped + 1))
+        printf '\n%s[%d] %s%s\nSKIP  Repository verification failed\n' "$purple" "$step" "$current" "$reset"
+    done
+fi
+run 'Sync repositories' sudo emerge --sync
+run 'Update Gentoo keys' sudo getuto
+# Verification runs unprivileged; only the directory and public databases need access.
+run 'Set Portage verification access' sudo chmod 755 /etc/portage/gnupg
+run 'Set Portage public key permissions' sudo chmod a+r /etc/portage/gnupg/pubring.kbx /etc/portage/gnupg/trustdb.gpg
+run 'Update world' sudo emerge -uaDNv --autounmask --autounmask-write --with-bdeps=y --backtrack=10 --keep-going world
+run 'Review configuration' sudo dispatch-conf
+# Quiet mode excludes advisory warnings such as absent service-account homes.
+run 'Check user accounts' sudo pwck -r -q
+run 'Check groups' sudo grpck -r
+run 'Repair Portage metadata' sudo emaint all -f
+run 'Update certificates' sudo update-ca-certificates
+run 'Clean distfiles' sudo eclean-dist -d
+run 'Remove unused packages' sudo emerge --depclean -av
+run 'Update Flatpak applications' flatpak-update
+finished=true
+if (( ${#failures[@]} )); then
+    exit 1
+fi
