@@ -8,12 +8,14 @@
   <script>
     let theme;
     try { theme = localStorage.getItem('pulse-theme'); } catch {}
-    document.documentElement.dataset.theme = ['light', 'dark'].includes(theme)
-      ? theme : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    const themes = ['cyberpunk', 'souls', 'midnight', 'light'];
+    document.documentElement.dataset.theme = themes.includes(theme) ? theme : 'cyberpunk';
   </script>
   <style>
-    :root { color-scheme: light; --bg: #f5f6f2; --surface: #fff; --text: #23332f; --muted: #627068; --line: #dce3d8; --hover: #91aa96; --accent: #31785e; --green: #37624c; --green-bg: #edf3e6; --blue: #496183; --blue-bg: #ecf1f8; --amber: #856742; --amber-bg: #f6f0e5; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--text); background: var(--bg); }
-    :root[data-theme="dark"] { color-scheme: dark; --bg: #151c19; --surface: #1d2722; --text: #e4ece5; --muted: #a4b3a9; --line: #34443a; --hover: #739c81; --accent: #8bc6a5; --green: #a6d2a7; --green-bg: #2a3c2d; --blue: #a9c5eb; --blue-bg: #28374a; --amber: #e5c28f; --amber-bg: #3e3528; }
+    :root { color-scheme: dark; --bg: #060814; --surface: #0e1426; --text: #eef4ff; --muted: #a4b4d2; --line: #283954; --hover: #31ecff; --accent: #31ecff; --media: #31ecff; --media-bg: #102c37; --blue: #f79bff; --blue-bg: #301c3d; --amber: #ffe66d; --amber-bg: #342f19; --brand-bg: #31ecff; --brand-text: #060814; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--text); background: var(--bg); }
+    :root[data-theme="souls"] { --bg: #0c0b0b; --surface: #171412; --text: #ece0ca; --muted: #b7aa96; --line: #453b2c; --hover: #dda95a; --accent: #efb86a; --media: #e6c181; --media-bg: #302719; --blue: #f1a06c; --blue-bg: #352218; --amber: #d6c6a9; --amber-bg: #2c2823; --brand-bg: #c28b40; --brand-text: #100d09; }
+    :root[data-theme="midnight"] { --bg: #090b10; --surface: #121620; --text: #eaf0ff; --muted: #a2aec5; --line: #293244; --hover: #8caaff; --accent: #a3baff; --media: #a3baff; --media-bg: #232e4a; --blue: #c6adff; --blue-bg: #2e2443; --amber: #81d8ed; --amber-bg: #17333c; --brand-bg: #a3baff; --brand-text: #090b10; }
+    :root[data-theme="light"] { color-scheme: light; --bg: #f3f5fa; --surface: #fff; --text: #182238; --muted: #56647d; --line: #d7dfea; --hover: #496bd1; --accent: #3156bc; --media: #3156bc; --media-bg: #eaf0ff; --blue: #7543ac; --blue-bg: #f2eafb; --amber: #226e83; --amber-bg: #e5f3f8; --brand-bg: #3156bc; --brand-text: #fff; }
     * { box-sizing: border-box; }
     body { margin: 0; }
     a { color: inherit; }
@@ -22,28 +24,28 @@
     .topbar, .tools { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
     .topbar { min-height: 64px; }
     .brand { display: flex; align-items: center; gap: 9px; font-size: 18px; font-weight: 720; letter-spacing: -.5px; }
-    .brand-mark { width: 28px; height: 28px; border-radius: 8px; background: #244e41; display: grid; place-items: center; color: white; font-size: 18px; font-weight: 500; }
+    .brand-mark { width: 28px; height: 28px; border-radius: 8px; background: var(--brand-bg); display: grid; place-items: center; color: var(--brand-text); font-size: 18px; font-weight: 500; }
     .brand-detail { font-weight: 450; color: var(--muted); font-size: 13px; }
     .host, .port { color: var(--muted); font-family: ui-monospace, monospace; font-size: 10px; }
-    .theme-toggle { display: flex; align-items: center; gap: 7px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
+    .theme-select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
     svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-    .theme-toggle svg { width: 16px; height: 16px; }
+    .theme-select { min-width: 130px; min-height: 34px; }
     main.shell { padding-top: 30px; padding-bottom: 24px; }
     .eyebrow { text-transform: uppercase; letter-spacing: 1.7px; font-size: 10px; font-weight: 700; color: var(--muted); margin: 0 0 8px; }
     h1 { font-size: clamp(26px, 4vw, 32px); letter-spacing: -1.1px; font-weight: 650; line-height: 1.15; margin: 0; }
     .intro { margin: 8px 0 18px; font-size: 13px; color: var(--muted); line-height: 1.6; }
     nav { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 24px; }
     nav a { text-decoration: none; padding: 6px 11px; border: 1px solid var(--line); border-radius: 6px; color: var(--muted); font-size: 11px; background: var(--surface); }
-    nav a:hover, .theme-toggle:hover { border-color: var(--hover); }
+    nav a:hover, .theme-select:hover { border-color: var(--hover); }
     section { scroll-margin-top: 20px; margin-bottom: 24px; }
     .section-heading { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
     h2 { font-size: 12px; font-weight: 650; margin: 0; }
     .section-heading span { font-size: 10px; color: var(--muted); border: 1px solid var(--line); padding: 1px 5px; border-radius: 4px; }
     .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-    .card { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; grid-template-rows: auto auto; align-items: center; column-gap: 12px; row-gap: 5px; min-height: 86px; text-decoration: none; padding: 16px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); transition: border-color .15s, transform .15s; }
+    .card { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; grid-template-rows: auto auto; align-items: center; column-gap: 12px; row-gap: 5px; min-height: 86px; text-decoration: none; padding: 16px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); transition: border-color .15s, transform .15s; }
     .card:hover { border-color: var(--hover); transform: translateY(-1px); }
-    :is(a, button):focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
-    .icon { width: 34px; height: 34px; grid-column: 1; grid-row: 1 / 3; display: grid; place-items: center; border-radius: 9px; color: var(--green); background: var(--green-bg); }
+    :is(a, select):focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+    .icon { width: 34px; height: 34px; grid-column: 1; grid-row: 1 / 3; display: grid; place-items: center; border-radius: 9px; color: var(--media); background: var(--media-bg); }
     #downloads .icon { color: var(--blue); background: var(--blue-bg); }
     #home .icon { color: var(--amber); background: var(--amber-bg); }
     .arrow { grid-column: 3; grid-row: 1; justify-self: end; color: var(--muted); font-size: 14px; }
@@ -52,6 +54,21 @@
     .port { grid-column: 3; grid-row: 2; font-size: 9px; }
     .note { font-size: 10px; color: var(--muted); line-height: 1.6; margin: 10px 0 0; }
     footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 10px; color: var(--muted); }
+    [data-theme="cyberpunk"] body { background-image: linear-gradient(#31ecff06 1px, transparent 1px), linear-gradient(90deg, #31ecff06 1px, transparent 1px), radial-gradient(ellipse at 85% 0%, #a729ef18, transparent 50%); background-size: 32px 32px, 32px 32px, 100% 100%; }
+    [data-theme="cyberpunk"] :is(h1, h2, .brand, .eyebrow, nav, .theme-select) { font-family: ui-monospace, "Cascadia Code", "Courier New", monospace; }
+    [data-theme="cyberpunk"] h1 { text-transform: uppercase; letter-spacing: -1px; text-shadow: 2px 0 #f500ac40; }
+    [data-theme="cyberpunk"] :is(.card, nav a, .theme-select, .brand-mark, .icon) { border-radius: 2px; }
+    [data-theme="cyberpunk"] .card::after { content: ""; position: absolute; top: -1px; right: -1px; width: 12px; height: 12px; border-top: 2px solid #e86aff; border-right: 2px solid #e86aff; pointer-events: none; }
+    [data-theme="cyberpunk"] .card:hover { box-shadow: 0 0 20px #31ecff18, inset 3px 0 var(--accent); }
+    [data-theme="cyberpunk"] .eyebrow { color: #31ecff; }
+    [data-theme="souls"] body { background-image: radial-gradient(ellipse at 50% 0%, #a14a1c24, transparent 60%); }
+    [data-theme="souls"] :is(h1, h2, h3, .brand) { font-family: Georgia, "Times New Roman", serif; font-weight: 400; }
+    [data-theme="souls"] h1 { letter-spacing: 1.5px; text-shadow: 0 0 25px #e3873930; }
+    [data-theme="souls"] h2 { color: var(--accent); text-transform: uppercase; letter-spacing: 2px; }
+    [data-theme="souls"] :is(.card, nav a, .theme-select, .brand-mark, .icon) { border-radius: 1px; }
+    [data-theme="souls"] .card { background: linear-gradient(135deg, #221b14, var(--surface) 70%); border-top-color: #786143; }
+    [data-theme="souls"] .card:hover { box-shadow: 0 0 24px #d66e1e16; background: linear-gradient(135deg, #302116, var(--surface) 80%); }
+    [data-theme="souls"] header { border-bottom-color: #7e633b; }
     @media (max-width: 850px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } .shell { padding: 0 18px; } .host { display: none; } main.shell { padding-top: 24px; } .card { min-height: 78px; padding: 13px; } }
     @media (prefers-reduced-motion: reduce) { .card { transition: none; } .card:hover { transform: none; } }
@@ -65,16 +82,14 @@
     <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></symbol>
     <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6M8 10h4M10 8v4"/></symbol>
     <symbol id="network" viewBox="0 0 24 24"><circle cx="12" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/><path d="m10 8-4 8M14 8l4 8M8 19h8"/></symbol>
-    <symbol id="home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-7h6v7"/></symbol>
+    <symbol id="icon-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-7h6v7"/></symbol>
     <symbol id="sync" viewBox="0 0 24 24"><path d="M20 7a9 9 0 0 0-15-2L3 7m0-5v5h5M4 17a9 9 0 0 0 15 2l2-2m0 5v-5h-5"/></symbol>
     <symbol id="containers" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></symbol>
-    <symbol id="moon" viewBox="0 0 24 24"><path d="M20.5 13A9 9 0 0 1 11 3.5 9 9 0 1 0 20.5 13Z"/></symbol>
-    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1 1M18 18l1 1M5 19l1-1M18 6l1-1"/></symbol>
   </svg>
   <header>
     <div class="shell topbar">
       <div class="brand"><span class="brand-mark" aria-hidden="true">p</span> pulse<span class="brand-detail">/</span><span class="brand-detail">services</span></div>
-      <div class="tools"><div class="host">pulse.rat-gorgon.ts.net</div><button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to dark theme"><svg aria-hidden="true"><use id="theme-icon" href="#moon"/></svg><span id="theme-label">Dark</span></button></div>
+      <div class="tools"><div class="host">pulse.rat-gorgon.ts.net</div><select class="theme-select" id="theme-select" aria-label="Theme"><option value="cyberpunk">Cyberpunk</option><option value="souls">Dark Souls</option><option value="midnight">Midnight</option><option value="light">Light</option></select></div>
     </div>
   </header>
   <main class="shell">
@@ -104,7 +119,7 @@
     <section id="home" aria-labelledby="home-heading">
       <div class="section-heading"><h2 id="home-heading">Home &amp; system</h2><span>03</span></div>
       <div class="grid">
-        <a class="card" href="http://pulse.rat-gorgon.ts.net:8123/"><span class="icon" aria-hidden="true"><svg><use href="#home"/></svg></span><span class="arrow" aria-hidden="true">↗</span><h3>Home Assistant</h3><p>Devices &amp; automations</p><span class="port">:8123</span></a>
+        <a class="card" href="http://pulse.rat-gorgon.ts.net:8123/"><span class="icon" aria-hidden="true"><svg><use href="#icon-home"/></svg></span><span class="arrow" aria-hidden="true">↗</span><h3>Home Assistant</h3><p>Devices &amp; automations</p><span class="port">:8123</span></a>
         <a class="card" href="http://pulse.rat-gorgon.ts.net:8384/"><span class="icon" aria-hidden="true"><svg><use href="#sync"/></svg></span><span class="arrow" aria-hidden="true">↗</span><h3>Syncthing</h3><p>Files across your devices</p><span class="port">:8384</span></a>
         <a class="card" href="https://pulse.rat-gorgon.ts.net:9443/"><span class="icon" aria-hidden="true"><svg><use href="#containers"/></svg></span><span class="arrow" aria-hidden="true">↗</span><h3>Portainer</h3><p>Containers &amp; infrastructure</p><span class="port">:9443</span></a>
       </div>
@@ -113,20 +128,13 @@
     <footer><span>Pulse · Private service directory</span><span>Each service opens on its own port.</span></footer>
   </main>
   <script>
-    const toggle = document.getElementById('theme-toggle');
-    function updateToggle() {
-      const dark = document.documentElement.dataset.theme === 'dark';
-      toggle.setAttribute('aria-label', `Switch to ${dark ? 'light' : 'dark'} theme`);
-      document.getElementById('theme-label').textContent = dark ? 'Light' : 'Dark';
-      document.getElementById('theme-icon').setAttribute('href', dark ? '#sun' : '#moon');
-    }
-    toggle.addEventListener('click', () => {
-      const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-      document.documentElement.dataset.theme = theme;
-      try { localStorage.setItem('pulse-theme', theme); } catch {}
-      updateToggle();
+    const selector = document.getElementById('theme-select');
+    selector.value = document.documentElement.dataset.theme;
+    selector.addEventListener('change', () => {
+      if (!themes.includes(selector.value)) return;
+      document.documentElement.dataset.theme = selector.value;
+      try { localStorage.setItem('pulse-theme', selector.value); } catch {}
     });
-    updateToggle();
   </script>
 </body>
 </html>
