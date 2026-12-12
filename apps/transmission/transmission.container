@@ -5,6 +5,9 @@ Description=Transmission BitTorrent client
 Image=lscr.io/linuxserver/transmission:latest
 ContainerName=transmission
 AutoUpdate=registry
+# Map the app user to the host user; LinuxServer's init still starts as root.
+UserNS=keep-id
+User=0
 Environment=PUID=1000
 Environment=PGID=1000
 Environment=UMASK=000
@@ -14,7 +17,8 @@ PublishPort=51413:51413/udp
 EnvironmentFile=%h/env/apps/transmission/.env
 Volume=%h/env/apps/transmission/config:/config
 Volume=%h/downloads/torrents:/downloads
-Network=media.network
+# Preserve UDP reply addresses; Arr clients connect via host.containers.internal:9091.
+Network=pasta
 
 [Install]
 WantedBy=default.target

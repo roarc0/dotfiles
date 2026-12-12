@@ -5,6 +5,9 @@ Description=Sonarr TV manager
 Image=lscr.io/linuxserver/sonarr:latest
 ContainerName=sonarr
 AutoUpdate=registry
+# Map the app user to the host user; LinuxServer's init still starts as root.
+UserNS=keep-id
+User=0
 Environment=PUID=1000
 Environment=PGID=1000
 PublishPort=8989:8989

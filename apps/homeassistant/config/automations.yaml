@@ -1,0 +1,137 @@
+- id: studio_heat_on_cold
+  alias: "Studio: heat when cold"
+  description: "Turn on studio AC heating when temp drops below 18°C"
+  initial_state: false
+  triggers:
+    - trigger: numeric_state
+      entity_id: climate.studio
+      attribute: current_temperature
+      below: 18
+  actions:
+    - action: climate.set_temperature
+      target:
+        entity_id: climate.studio
+      data:
+        hvac_mode: heat
+        temperature: 20
+
+- id: studio_heat_off_warm
+  alias: "Studio: stop heating when warm"
+  description: "Turn off studio AC when temp reaches target"
+  initial_state: false
+  triggers:
+    - trigger: numeric_state
+      entity_id: climate.studio
+      attribute: current_temperature
+      above: 21
+  actions:
+    - action: climate.turn_off
+      target:
+        entity_id: climate.studio
+
+- id: sala_cool_on_hot
+  alias: "Sala: cool when hot"
+  description: "Turn on sala AC cooling when temp rises above 28°C"
+  initial_state: false
+  triggers:
+    - trigger: numeric_state
+      entity_id: climate.sala
+      attribute: current_temperature
+      above: 28
+  actions:
+    - action: climate.set_temperature
+      target:
+        entity_id: climate.sala
+      data:
+        hvac_mode: cool
+        temperature: 25
+
+- id: sala_cool_off
+  alias: "Sala: stop cooling when cool"
+  description: "Turn off sala AC when temp drops to target"
+  initial_state: false
+  triggers:
+    - trigger: numeric_state
+      entity_id: climate.sala
+      attribute: current_temperature
+      below: 26
+  actions:
+    - action: climate.turn_off
+      target:
+        entity_id: climate.sala
+
+- id: notify_vacuum_done
+  alias: "Notify: Wall-E finished cleaning"
+  triggers:
+    - trigger: state
+      entity_id: sensor.wall_e_task_status
+      to: "completed"
+  actions:
+    - action: telegram_bot.send_message
+      data:
+        target: 17662704
+        message: "🤖 Wall-E finished cleaning — {{ states('sensor.wall_e_cleaned_area') }}m², {{ states('sensor.wall_e_cleaning_time') }}min"
+
+- id: notify_vacuum_error
+  alias: "Notify: Wall-E error"
+  triggers:
+    - trigger: state
+      entity_id: sensor.wall_e_error
+      from: "no_error"
+  actions:
+    - action: telegram_bot.send_message
+      data:
+        target: 17662704
+        message: "⚠️ Wall-E error: {{ states('sensor.wall_e_error') }}"
+
+- id: notify_vacuum_maintenance
+  alias: "Notify: Wall-E needs maintenance"
+  triggers:
+    - trigger: state
+      entity_id: binary_sensor.wall_e_maintenance
+      to: "on"
+  actions:
+    - action: telegram_bot.send_message
+      data:
+        target: 17662704
+        message: "🔧 Wall-E needs maintenance — brush {{ states('sensor.wall_e_main_brush_left') }}%, filter {{ states('sensor.wall_e_filter_left') }}%"
+
+- id: notify_tapo_motion
+  alias: "Notify: Tapo cam motion detected"
+  triggers:
+    - trigger: state
+      entity_id: binary_sensor.192_168_1_33_motion
+      to: "on"
+  conditions:
+    - condition: state
+      entity_id: person.alessandro
+      state: "not_home"
+  actions:
+    - action: telegram_bot.send_message
+      data:
+        target: 17662704
+        message: "📷 Motion detected on Tapo cam"
+
+- id: notify_speedtest_slow
+  alias: "Notify: Internet speed drop"
+  triggers:
+    - trigger: numeric_state
+      entity_id: sensor.speedtest_download
+      below: 30
+  actions:
+    - action: telegram_bot.send_message
+      data:
+        target: 17662704
+        message: "🐌 Internet slow — download {{ states('sensor.speedtest_download') }} Mbps"
+
+- id: notify_printer_low_toner
+  alias: "Notify: Printer low toner"
+  triggers:
+    - trigger: numeric_state
+      entity_id: sensor.hl_l2350dw_black_toner
+      below: 10
+  actions:
+    - action: telegram_bot.send_message
+      data:
+        target: 17662704
+        message: "🖨️ Printer toner low: {{ states('sensor.hl_l2350dw_black_toner') }}%"

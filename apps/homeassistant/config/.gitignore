@@ -1,0 +1,19 @@
+# secrets & auth tokens
+secrets.yaml
+.storage/
+
+# runtime state
+home-assistant_v2.db*
+home-assistant.log*
+.ha_run.lock
+.HA_VERSION
+.local/
+.cache/
+.cloud/
+tts/
+
+# third-party integrations (reinstalled by run.sh)
+custom_components/
+
+# track these:
+# configuration.yaml, automations.yaml, scripts.yaml, scenes.yaml, blueprints/

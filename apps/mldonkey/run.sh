@@ -6,6 +6,8 @@ APP_DIR="$(cd "$(dirname "$0")" && pwd)"
 NAME=mldonkey
 IMAGE=docker.io/carlonluca/mldonkey:latest
 QUADLET_DIR="$HOME/.config/containers/systemd"
+STEALTH_DIR="/dev/shm/$NAME-stealth"
+STEALTH_NAME="${NAME}-stealth"
 
 setup() {
     mkdir -p "$APP_DIR/config"
@@ -61,7 +63,60 @@ case "$1" in
         link_quadlet
         systemctl --user start $NAME
         ;;
+    start)
+        systemctl --user start $NAME
+        ;;
     stop)
+        systemctl --user stop $NAME
+        ;;
+    restart)
+        systemctl --user restart $NAME
+        ;;
+    add-servers)
+        # usage: add-servers [URL] [USER] [PASS]  — import a server.met into the running instance
+        url="${2:-https://shortypower.org/server.met}"
+        user="${3:-admin}"
+        if [ -z "$4" ]; then
+            printf 'password for %s: ' "$user" >&2; stty -echo; read -r pass; stty echo; echo >&2
+        else pass="$4"; fi
+        curl -sf -u "$user:$pass" "http://127.0.0.1:4080/submit?q=servers+$(printf '%s' "$url" | sed 's|:|%3A|g;s|/|%2F|g')" > /dev/null
+        echo "added: $url"
+        ;;
+    stealth)
+        # volatile instance entirely in RAM — dedicated tmpfs, no disk trace
+        # offset ports: 4101/4180/4181 so it can run alongside the normal instance
+        podman container exists "$STEALTH_NAME" 2>/dev/null && { echo "$STEALTH_NAME already running (stealth-stop first)"; exit 1; }
+        sudo rm -rf "$STEALTH_DIR"
+        sudo mkdir -p "$STEALTH_DIR"
+        sudo mount -t tmpfs -o "size=${2:-16g},uid=$(id -u),gid=$(id -g)" tmpfs "$STEALTH_DIR"
+        cp -a "$APP_DIR/config/." "$STEALTH_DIR/"
+        # wipe partials from copied config so stealth starts clean
+        rm -rf "$STEALTH_DIR/temp/"* "$STEALTH_DIR/incoming/"*
+        podman run -d --name "$STEALTH_NAME" \
+            -p 127.0.0.1:4101:4001 \
+            -p 127.0.0.1:4180:4080 \
+            -p 127.0.0.1:4181:4081 \
+            -v "$STEALTH_DIR:/var/lib/mldonkey" \
+            "$IMAGE"
+        echo "stealth running — web UI on :4180, telnet on :4101"
+        echo "RAM budget: ${2:-16g} (pass size as 2nd arg)"
+        ;;
+    stealth-stop)
+        podman rm -f "$STEALTH_NAME" 2>/dev/null || true
+        sudo umount "$STEALTH_DIR" 2>/dev/null || true
+        sudo rm -rf "$STEALTH_DIR" 2>/dev/null || true
+        echo "stealth stopped — all data gone"
+        ;;
+    clean)
+        # remove partial downloads, temp files, old backups, and journald logs (requires service stopped)
+        systemctl --user is-active --quiet $NAME && { echo "stop $NAME first"; exit 1; }
+        podman unshare rm -rf "$APP_DIR/config/temp/"*
+        podman unshare rm -rf "$APP_DIR/config/mldonkey_tmp/"* "$APP_DIR/config/mlnet_tmp/"*
+        podman unshare rm -rf "$APP_DIR/config/old_config/"*
+        journalctl --user -u $NAME --rotate --vacuum-time=0 2>/dev/null || true
+        echo "cleaned partials, temp, backups, logs"
+        ;;
+    remove)
         systemctl --user stop $NAME 2>/dev/null || true
         systemctl --user disable $NAME 2>/dev/null || true
         rm -f "$QUADLET_DIR/$NAME.container"
@@ -76,13 +131,20 @@ case "$1" in
     *)
         echo "$NAME — podman quadlet service"
         echo ""
-        echo "Usage: $0 {install|stop|update|passwd|reset-passwd}"
+        echo "Usage: $0 {install|start|stop|restart|stealth|stealth-stop|clean|remove|update|add-servers|passwd|reset-passwd}"
         echo ""
         echo "  passwd [USER] [NEW]    set password of existing user, asks if NEW omitted (restarts daemon)"
         echo "  reset-passwd [USER]    blank password (restarts daemon), default admin"
-        echo "  install  pull image, create config, start service"
-        echo "  stop     stop and remove container + quadlet"
-        echo "  update   pull latest image, restart service"
+        echo "  install              pull image, create config, start service"
+        echo "  start                start service"
+        echo "  stop                 stop service"
+        echo "  restart              restart service"
+        echo "  stealth [SIZE]       volatile instance in RAM (default 16g), ports 4180/4181/4101"
+        echo "  stealth-stop         kill stealth instance, wipe all RAM data"
+        echo "  clean                wipe partials, temp, backups, logs (stop first)"
+        echo "  remove               stop and remove container + quadlet"
+        echo "  update               pull latest image, restart service"
+        echo "  add-servers [URL]    import server.met (default: shortypower.org)"
         exit 1
         ;;
 esac

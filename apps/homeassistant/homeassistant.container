@@ -1,0 +1,17 @@
+[Unit]
+Description=Home Assistant
+
+[Container]
+Image=ghcr.io/home-assistant/home-assistant:stable
+ContainerName=homeassistant
+AutoUpdate=registry
+Environment=TZ=Europe/Rome
+Network=host
+Volume=%h/env/apps/homeassistant/config:/config
+# Bluetooth passthrough disabled to keep the desktop mouse adapter available.
+#Volume=/run/dbus:/run/dbus:ro
+#UserNS=keep-id
+#PodmanArgs=--privileged --cap-add=NET_ADMIN --cap-add=NET_RAW
+
+[Install]
+WantedBy=default.target
