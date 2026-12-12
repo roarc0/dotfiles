@@ -1,4 +1,6 @@
 [Unit]
+StartLimitIntervalSec=60
+StartLimitBurst=5
 Description=Transmission BitTorrent client
 
 [Container]
@@ -19,6 +21,10 @@ Volume=%h/env/apps/transmission/config:/config
 Volume=%h/downloads/torrents:/downloads
 # Preserve UDP reply addresses; Arr clients connect via host.containers.internal:9091.
 Network=pasta
+
+[Service]
+Restart=on-failure
+RestartSec=5s
 
 [Install]
 WantedBy=default.target

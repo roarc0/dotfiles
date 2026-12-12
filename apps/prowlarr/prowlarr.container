@@ -1,4 +1,6 @@
 [Unit]
+StartLimitIntervalSec=60
+StartLimitBurst=5
 Description=Prowlarr indexer manager
 
 [Container]
@@ -10,6 +12,10 @@ Environment=PGID=1000
 PublishPort=9696:9696
 Volume=%h/env/apps/prowlarr/config:/config
 Network=media.network
+
+[Service]
+Restart=on-failure
+RestartSec=5s
 
 [Install]
 WantedBy=default.target

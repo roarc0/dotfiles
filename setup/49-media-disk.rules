@@ -1,0 +1,16 @@
+// Nautilus access to the media disk; the LUKS passphrase is still required.
+polkit.addRule(function(action, subject) {
+    if (subject.user !== 'roarc' || !subject.local || !subject.active) return;
+    var uuid = action.lookup('id.uuid');
+    if (uuid === '21e03aa8-02fd-4207-b694-98bbbf36265e' &&
+        (action.id === 'org.freedesktop.udisks2.encrypted-unlock' ||
+         action.id === 'org.freedesktop.udisks2.encrypted-unlock-system')) {
+        return polkit.Result.YES;
+    }
+    if (uuid === '0f587967-4943-4732-94c8-6112433b1f0a' &&
+        (action.id === 'org.freedesktop.udisks2.filesystem-mount' ||
+         action.id === 'org.freedesktop.udisks2.filesystem-mount-system' ||
+         action.id === 'org.freedesktop.udisks2.filesystem-fstab')) {
+        return polkit.Result.YES;
+    }
+});

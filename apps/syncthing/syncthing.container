@@ -1,4 +1,6 @@
 [Unit]
+StartLimitIntervalSec=60
+StartLimitBurst=5
 Description=Syncthing file synchronization
 
 [Container]
@@ -11,6 +13,10 @@ PublishPort=22000:22000/tcp
 PublishPort=22000:22000/udp
 PublishPort=21027:21027/udp
 Volume=%h/env/apps/syncthing/data:/var/syncthing
+
+[Service]
+Restart=on-failure
+RestartSec=5s
 
 [Install]
 WantedBy=default.target

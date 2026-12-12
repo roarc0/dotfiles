@@ -1,4 +1,6 @@
 [Unit]
+StartLimitIntervalSec=60
+StartLimitBurst=5
 Description=MLDonkey multi-network P2P client
 
 [Container]
@@ -9,6 +11,10 @@ PublishPort=127.0.0.1:4001:4001
 PublishPort=127.0.0.1:4080:4080
 PublishPort=127.0.0.1:4081:4081
 Volume=%h/env/apps/mldonkey/config:/var/lib/mldonkey
+
+[Service]
+Restart=on-failure
+RestartSec=5s
 
 [Install]
 WantedBy=default.target

@@ -1,0 +1,26 @@
+# Working on this environment
+
+- Keep every intentional change reproducible from this repository. Track the
+  source configuration, setup or repair commands, relevant tests, and concise
+  reapply instructions. A live-machine change is not complete until its durable
+  equivalent is in the repo.
+- Prefer repeatable setup scripts that detect existing state, preserve unrelated
+  settings, and back up files before replacing host configuration. Document any
+  required privileges, manual steps, and checks that cannot be automated.
+- Never commit passwords, tokens, encryption keys, private keys, or sensitive
+  runtime backups. Document how to supply secrets locally instead.
+- Improve the environment as you work: investigate misleading diagnostics,
+  recurring failures, and fragile setup steps. Fix small defects within the
+  authorized scope, add focused regression checks, and record useful findings.
+  Propose broader improvements before applying them.
+- Preserve existing behavior and SSD-write reduction settings unless the user
+  authorizes a change. Ask before changing tuning, logging, mount/unlock behavior,
+  update policy, or security policy when that change is not already authorized.
+- Keep checks in focused functions. Separate diagnostics from repairs, distinguish
+  intentionally stopped or manually mounted resources from failures, and never
+  report an unverified repair as successful.
+- Validate changes with relevant tests and live read-only checks when possible.
+  State what remains unverified, particularly reboot and unlock behavior. Do not
+  disrupt running services just to test them without authorization.
+- Commit completed changes when requested, verify that no secrets are staged,
+  and report the commit. Do not push without authorization.

@@ -1101,6 +1101,48 @@ check_security() {
 # ============================================================
 # SERVICES / UNNECESSARY DISK ACTIVITY
 # ============================================================
+check_export_mount() {
+    local epath=$1 entry source options source_id export_id
+    if ! entry=$(findmnt --fstab --mountpoint "$epath" --noheadings --raw --output SOURCE,OPTIONS); then
+        if [[ -d "$epath" ]]; then
+            ok "$epath: export directory exists (no dedicated fstab mount)"
+        else
+            warn "$epath: export directory is missing"
+        fi
+        return
+    fi
+    read -r source options <<< "$entry"
+    if findmnt --mountpoint "$epath" >/dev/null; then
+        if [[ ",$options," == *,bind,* || ",$options," == *,rbind,* ]]; then
+            if ! source_id=$(stat -Lc '%d:%i' "$source" 2>/dev/null) ||
+               ! export_id=$(stat -Lc '%d:%i' "$epath" 2>/dev/null); then
+                warn "$epath: cannot verify bind source $source"
+            elif [[ "$source_id" != "$export_id" ]]; then
+                bad "$epath: bind points to a different directory than $source; remount after unlocking the source disk"
+            else
+                ok "$epath: bind matches $source"
+            fi
+        else
+            ok "$epath: mounted"
+        fi
+    elif [[ ",$options," == *,noauto,* ]]; then
+        info "$epath: manual mount (noauto), currently unmounted; leaving it untouched"
+    else
+        bad "$epath: mount not active"
+        if $FIX && need_root; then
+            if mount "$epath"; then
+                nfs_changed=true
+                echo -e "    ${GREEN}→ mounted${NC}"
+                ((FIXED++)) || true
+            else
+                echo -e "    ${RED}→ mount failed${NC}"
+            fi
+        else
+            $FIX || fix_msg
+        fi
+    fi
+}
+
 check_services() {
     header "Services & Disk Activity"
 
@@ -1220,17 +1262,7 @@ check_services() {
         while IFS= read -r line; do
             [[ -z "$line" || "$line" =~ ^[[:space:]]*# ]] && continue
             local epath=${line%% *}
-            if grep -qE "\s${epath}\s" /etc/fstab 2>/dev/null && ! findmnt -n "$epath" &>/dev/null; then
-                bad "$epath: bind mount not active"
-                if $FIX && need_root; then
-                    mount "$epath" 2>/dev/null && { nfs_changed=true; echo -e "    ${GREEN}→ mounted${NC}"; ((FIXED++)) || true; } \
-                        || echo -e "    ${RED}→ mount failed${NC}"
-                else
-                    $FIX || fix_msg
-                fi
-            elif [[ -d "$epath" ]]; then
-                ok "$epath: mounted"
-            fi
+            check_export_mount "$epath"
         done < /etc/exports
 
         if $nfs_changed && [[ $EUID -eq 0 ]]; then

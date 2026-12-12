@@ -126,6 +126,21 @@ own check function. These diagnostics are also included in the full report and
 remain read-only even with `--fix`; existing SSD checks and repairs are unchanged.
 Run `python3 setup/test-syscheck.py` to test the diagnostics with mock managers.
 
+App Quadlets use `Restart=on-failure` with a five-second delay and at most five
+starts within a minute. Apply edits with `systemctl --user daemon-reload`;
+services stopped intentionally stay stopped, and repeated failures hit the
+start limit rather than looping indefinitely.
+
+For Pulse's encrypted media disk, run `sudo ./setup/setup-media-disk.sh` once.
+It installs a polkit rule allowing only `roarc` in an active local session to
+unlock/mount the specific media disk through Nautilus without an administrator
+prompt. The encryption passphrase is still required. It also repairs the media
+export if the disk is currently mounted. Boot-time unlocking and the `noauto`
+fstab settings stay unchanged. `syscheck` leaves unmounted `noauto` exports
+alone, and detects binds still pointing at the underlying SSD directory after
+the encrypted disk is unlocked. Test with `node setup/test-media-disk.cjs` and
+`python3 setup/test-export-mount.py`.
+
 ## Shell Initialization
 
 - **Login shells** (zsh, bash): source `~/.profile` → all aliases/functions and OS overlays

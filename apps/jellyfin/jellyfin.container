@@ -1,4 +1,6 @@
 [Unit]
+StartLimitIntervalSec=60
+StartLimitBurst=5
 Description=Jellyfin media server
 
 [Container]
@@ -12,6 +14,10 @@ Volume=%h/env/apps/jellyfin/config:/config
 Volume=%h/downloads/torrents:/data/torrents:ro
 Volume=%h/media:/data/media:ro
 AddDevice=/dev/dri/renderD128
+
+[Service]
+Restart=on-failure
+RestartSec=5s
 
 [Install]
 WantedBy=default.target

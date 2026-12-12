@@ -1,4 +1,6 @@
 [Unit]
+StartLimitIntervalSec=60
+StartLimitBurst=5
 Description=Home Assistant
 
 [Container]
@@ -12,6 +14,10 @@ Volume=%h/env/apps/homeassistant/config:/config
 #Volume=/run/dbus:/run/dbus:ro
 #UserNS=keep-id
 #PodmanArgs=--privileged --cap-add=NET_ADMIN --cap-add=NET_RAW
+
+[Service]
+Restart=on-failure
+RestartSec=5s
 
 [Install]
 WantedBy=default.target

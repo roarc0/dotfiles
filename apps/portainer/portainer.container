@@ -1,4 +1,6 @@
 [Unit]
+StartLimitIntervalSec=60
+StartLimitBurst=5
 Description=Portainer container management UI
 
 [Container]
@@ -10,6 +12,10 @@ SecurityLabelDisable=true
 PodmanArgs=--privileged
 Volume=%h/env/apps/portainer/data:/data
 Volume=/run/podman/podman.sock:/var/run/docker.sock:Z
+
+[Service]
+Restart=on-failure
+RestartSec=5s
 
 [Install]
 WantedBy=default.target
