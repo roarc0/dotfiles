@@ -34,7 +34,7 @@ with tempfile.TemporaryDirectory() as directory:
     defaults.chmod(0o755)
     mock = work / 'mock'
     mock.mkdir()
-    for name in ['chattr', 'setup-folder-icons']:
+    for name in ['chattr']:
         command = mock / name
         command.write_text('#!/bin/sh\nexit 0\n')
         command.chmod(0o755)
@@ -63,6 +63,14 @@ with tempfile.TemporaryDirectory() as directory:
             assert (home / 'icons-called').read_text() == 'called\ncalled\n'
             assert (home / '.config/sway').is_symlink()
             assert (home / '.config/user-dirs.dirs').is_symlink()
+
+        legacy = home / '.config/vscode'
+        legacy.symlink_to(repo / 'dotfiles/config/vscode')
+        assert run(repo / 'install.sh').returncode == 0
+        assert legacy.resolve() == repo / 'dotfiles/config/Code/User'
+        assert (legacy / 'settings.json').read_text() == 'fixture\n'
+        original, = home.glob('.config/vscode.before-env.*/original')
+        assert original.is_symlink() and original.readlink() == repo / 'dotfiles/config/vscode'
 
         target = home / '.bashrc'
         target.unlink()

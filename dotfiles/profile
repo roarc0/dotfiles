@@ -55,6 +55,7 @@ if [ -n "${ENV_HOME:-}" ]; then
         [ -f "$ENV_HOME/dotfiles/shell/$script" ] && . "$ENV_HOME/dotfiles/shell/$script"
     done
     [ -f "$ENV_HOME/lib/shell.sh" ] && . "$ENV_HOME/lib/shell.sh"
+    [ -f "$ENV_HOME/lib/install.sh" ] && . "$ENV_HOME/lib/install.sh"
 fi
 
 # Detect OS and load OS/distro overlays.
@@ -82,6 +83,7 @@ case "${OSTYPE:-$(uname -s 2>/dev/null || echo unknown)}" in
     linux*|Linux*)
         ENV_OS="linux"
         if [ -n "${ENV_HOME:-}" ]; then
+            [ -f "$ENV_HOME/lib/linux.sh" ] && . "$ENV_HOME/lib/linux.sh"
             OS_PROFILE="$ENV_HOME/os/linux/profile"
             [ -d "$ENV_HOME/os/linux/bin" ] && export PATH="${ENV_HOME}/os/linux/bin:${PATH}"
         fi

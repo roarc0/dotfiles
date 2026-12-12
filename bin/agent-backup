@@ -4,7 +4,7 @@
 set -euo pipefail
 
 HOST="$(hostname -s 2>/dev/null || echo unknown)"
-BACKUP_DIR="${ENV_HOME:-$HOME/env}/data/agents/$HOST"
+BACKUP_DIR="${ENV_HOME:-$HOME/env}/dotfiles/agents/$HOST"
 ACTION="${1:-save}"
 
 die()  { echo "error: $*" >&2; exit 1; }

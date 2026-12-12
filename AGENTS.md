@@ -10,6 +10,9 @@ services exposed clearly, securely, and reliably.
 - Keep things organized: use focused functions, clear names, and the repository's
   existing directory structure. Keep related configuration, setup scripts, tests,
   and documentation easy to find, and avoid unrelated changes in the same task.
+- Keep one canonical path per script or configuration. Do not add symlinks or
+  compatibility aliases inside the repository; update callers when moving files.
+  Installer-created links in the user's home are a separate deployment choice.
 - Keep every intentional change reproducible from this repository. Track the
   source configuration, setup or repair commands, relevant tests, and concise
   reapply instructions. A live-machine change is not complete until its durable

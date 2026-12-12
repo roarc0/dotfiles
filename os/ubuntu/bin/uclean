@@ -1,5 +1,8 @@
 #!/bin/sh
 
+ENV_HOME="${ENV_HOME:-$(CDPATH= cd -- "$(dirname -- "$0")/../../.." && pwd)}"
+. "$ENV_HOME/lib/shell.sh"
+
 echoc 31 "cleaning apt cache"
 sudo du -sh /var/cache/apt
 sudo apt clean

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 [[ $EUID -eq 0 ]] || { echo 'Run with sudo or pkexec to install the media disk policy.' >&2; exit 1; }
-script_dir=$(dirname -- "$(readlink -f "${BASH_SOURCE[0]}")")
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 if ! cmp -s "$script_dir/49-media-disk.rules" /etc/polkit-1/rules.d/49-env-media-disk.rules; then
     install -D --backup=numbered -m 644 "$script_dir/49-media-disk.rules" /etc/polkit-1/rules.d/49-env-media-disk.rules
 fi

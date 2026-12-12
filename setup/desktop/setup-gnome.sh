@@ -12,6 +12,6 @@ gsettings set org.gnome.nautilus.preferences click-policy 'single'
 gsettings set org.gnome.nautilus.preferences always-use-location-entry true
 gsettings set org.gnome.nautilus.preferences show-create-link true
 gsettings set org.gnome.nautilus.compression default-compression-format 'tar.xz'
-script_dir=$(dirname -- "$(readlink -f "$0")")
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 "$script_dir/install-nerd-font-linux.sh" FiraCode
 gsettings set org.gnome.desktop.interface monospace-font-name 'Fira Code weight=450 13'

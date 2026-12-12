@@ -5,8 +5,23 @@ choose when to run them and retain control over error handling and privileges.
 
 | File | Purpose and platform |
 | --- | --- |
-| `shell.sh` | Existing shell output, link/install, and privilege helpers used by shell profiles and installers. Used with Bash/Zsh on Linux and macOS; callers of privilege or distro helpers must check applicability. |
+| `shell.sh` | Common utilities for sh/Bash/Zsh on Linux and macOS: `echoc`, `einfo`, `eok`, `edry`, `ewarn`, `eerror`, `ask`, `has_command`, `is_root`, `run_as_root`. |
+| `install.sh` | Backup, link, dry-run, and config-destination helpers. Source `shell.sh` first. |
+| `linux.sh` | Linux-only helpers, currently `is_distro` (matches the exact `/etc/os-release` ID). Only auto-loaded on Linux. |
 | `apps.sh` | App onboarding and Quadlet lifecycle helpers. Linux with a systemd user manager and Podman; app entrypoints use `sh`. |
+
+For example, a script can load just the common utilities:
+
+```sh
+. "$ENV_HOME/lib/shell.sh"
+has_command git || { eerror 'git is required'; exit 1; }
+einfo 'Ready'
+```
+
+`is_root` exits with an error for a non-root caller; `run_as_root "$@"` delegates
+the current script to sudo when needed, preserving arguments and exit status.
+These UID checks work on both Linux and macOS. `echoc COLOR TEXT` renders ANSI
+color and backslash escapes; the named log helpers print message text literally.
 
 App lifecycle helpers use the caller's `APP_DIR`, `NAME`, `IMAGE`, and
 `QUADLET_DIR`. App-specific setup and command dispatch stay in `apps/<app>/run.sh`.
@@ -22,5 +37,5 @@ macOS config selection; Linux keeps the full config directory selection.
 
 Canonical commands use lowercase hyphenated names without an extension. Shell
 setup scripts and sourced libraries use `.sh`; Python setup scripts use `.py`.
-The previous renamed command and library
-paths remain as relative compatibility symlinks, with one implementation each.
+Use only canonical file paths. Repository symlinks and compatibility aliases are
+not retained; installer-created home links are separate from repository contents.

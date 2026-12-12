@@ -1,1 +1,0 @@
-desktop/setup-zim.sh

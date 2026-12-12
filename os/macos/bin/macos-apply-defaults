@@ -8,6 +8,9 @@
 
 set -e
 
+ENV_HOME="${ENV_HOME:-$(cd "$(dirname "$0")/../../.." && pwd)}"
+. "$ENV_HOME/lib/shell.sh"
+
 echoc 33 "Applying macOS system defaults..."
 
 # Finder: show hidden files by default

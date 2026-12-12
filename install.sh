@@ -4,6 +4,7 @@ set -e
 
 ENV_HOME="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 . "$ENV_HOME/lib/shell.sh"
+. "$ENV_HOME/lib/install.sh"
 
 # Parse arguments
 UNINSTALL=false
@@ -99,16 +100,11 @@ if $IS_LINUX; then
   fi
   link_or_print "$ENV_HOME/dotfiles/config/user-dirs.locale" "$HOME/.config/user-dirs.locale"
 
-  # VSCode on Linux
-  if [ -d "$HOME/.config/Code/User" ] && [ ! -d "$ENV_HOME/dotfiles/config/Code" ]; then
-    link_or_print "$ENV_HOME/dotfiles/config/vscode/settings.json" "$HOME/.config/Code/User/settings.json" || true
-  fi
-
   # Apply folder icons if available
   if [ "$DRY_RUN" = true ]; then
     edry "$ENV_HOME/setup/desktop/setup-folder-icons.py"
   else
-    type setup-folder-icons >/dev/null 2>&1 && ENV_HOME="$ENV_HOME" "$ENV_HOME/setup/desktop/setup-folder-icons.py" || true
+    ENV_HOME="$ENV_HOME" "$ENV_HOME/setup/desktop/setup-folder-icons.py" || true
   fi
 fi
 
@@ -129,6 +125,11 @@ for SRC in "$DOTFILES"/config/*; do
   run_or_print "mkdir -p $(dirname "$DEST")" mkdir -p "$(dirname "$DEST")"
   link_or_print "$SRC" "$DEST"
 done
+
+# Preserve the old deployed settings path when upgrading this repository layout.
+if [ -L "$HOME/.config/vscode" ] && [ "$(readlink "$HOME/.config/vscode")" = "$ENV_HOME/dotfiles/config/vscode" ]; then
+  link_or_print "$ENV_HOME/dotfiles/config/Code/User" "$HOME/.config/vscode"
+fi
 
 # Validate bin script dependencies
 einfo "Checking bin script dependencies..."

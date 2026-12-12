@@ -3,7 +3,7 @@
 set -euo pipefail
 
 HOST="$(hostname -s 2>/dev/null || echo unknown)"
-SNAPSHOT_DIR="${ENV_HOME:-$HOME/env}/data/snapshots/$HOST"
+SNAPSHOT_DIR="${ENV_HOME:-$HOME/env}/dotfiles/snapshots/$HOST"
 ACTION="${1:-save}"
 
 die()  { echo "error: $*" >&2; exit 1; }

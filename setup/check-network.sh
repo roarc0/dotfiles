@@ -1,1 +1,0 @@
-system/check-network.sh

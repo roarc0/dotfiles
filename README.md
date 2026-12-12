@@ -21,8 +21,10 @@ This will:
 ## Structure
 
 ```
-bin/              # Everyday commands on PATH; compatibility links for moved setup commands
+bin/              # Everyday commands on PATH
 dotfiles/         # Home directory configs
+  agents/         # Agent configuration snapshots grouped by host
+  snapshots/      # Package inventories grouped by host
   config/         # XDG config files symlinked to ~/.config
   local/          # User-local data (icons, fonts, applications)
   systemd/        # Systemd user services
@@ -36,17 +38,16 @@ setup/            # Installation, configuration, and repair entrypoints
   tools/          # Development tools and package installers
   desktop/        # Desktop, fonts, editor, and shell setup
   system/         # Boot, filesystem, networking, and host permissions
-  systemd/        # System service templates and their installers
+  storage/        # Btrfs and ZFS setup/maintenance workflows
 tests/            # Setup and system-check regression tests
 apps/             # App containers, configuration, and lifecycle scripts
-scripts/          # Storage and container workflows
 os/               # OS/distro-specific overlays
   linux/          # Generic Linux profile/bin (always loaded on Linux)
   macos/          # macOS profile/bin
   ubuntu/         # Ubuntu-specific overrides
   archlinux/      # Arch-specific overrides
   gentoo/         # Gentoo-specific overrides
-etc/              # System-level configs (libinput, etc.)
+patches/          # Targeted overrides (e.g. libinput quirks)
 dotfiles/profile  # Environment initialization (sourced by shells)
 install.sh        # Setup script
 ```
@@ -56,7 +57,7 @@ install.sh        # Setup script
 `dotfiles/profile` is sourced by shells and sets up:
 - `$ENV_HOME` — repo root directory
 - `$PATH` — includes `bin/` and OS/distro-specific `bin/`
-- Aliases from `dotfiles/shell/` and shared functions from `lib/shell.sh`
+- Aliases from `dotfiles/shell/` and common/install helpers from `lib/`
 - OS/distro profile overlays if available
 - `$ENV_OS` / `$ENV_DISTRO` — resolved runtime platform values
 
@@ -96,6 +97,13 @@ replacement symlink if needed. Existing `.bak` files are left untouched.
 Gentoo update details and recovery commands are in [os/gentoo/README.md](os/gentoo/README.md).
 
 Shared helper usage and command naming are documented in [lib/README.md](lib/README.md).
+
+There are no symlinks or compatibility aliases in the versioned repository.
+Moved commands use their canonical paths. The installer still creates links
+from your home into the repo; those deployment links are outside the repository.
+`agent-backup` stores host-specific configurations in `dotfiles/agents/<host>/`,
+and `pkg-snapshot` stores inventories in `dotfiles/snapshots/<host>/`. They are
+saved/restored explicitly and are not auto-installed by `install.sh`.
 
 ## Validation & Preview
 
@@ -202,7 +210,7 @@ Environment variables for LLM tools and work-related settings (GOPRIVATE, etc.) 
 **macOS:**
 - Links `Code` to `~/Library/Application Support/Code/`
 - Links the reviewed CLI/terminal configs to `~/.config/`; Linux desktop configs
-  are skipped. The explicit mapping is in `lib/shell.sh` and is shared by the
+  are skipped. The explicit mapping is in `lib/install.sh` and is shared by the
   installer and doctor. Existing links from older installs are not migrated or
   deleted automatically.
 
@@ -216,7 +224,8 @@ configuration in `setup/desktop/`, and host setup in `setup/system/`. Use
 `install-*` for software installation, `setup-*` for configuration, and `check-*`
 for diagnostics. Shell setup scripts use `.sh`, Python scripts `.py`; ordinary
 commands keep extensionless names. Platform-specific everyday commands stay in
-`os/<platform>/bin/`. Old setup command names remain relative compatibility links.
+`os/<platform>/bin/`. Update callers when moving a file; do not leave alias files
+or repository symlinks behind.
 
 ## Customization
 

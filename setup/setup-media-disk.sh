@@ -1,1 +1,0 @@
-system/setup-media-disk.sh

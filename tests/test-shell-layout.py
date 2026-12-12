@@ -30,7 +30,11 @@ command -v link_quadlet >/dev/null && exit 2
 printf '%s\n' "$ENV_OS" "$ENV_DISTRO" "$OS_PROFILE" "$OS_PROFILE_EXTRA"
 if [ "$ENV_OS" = macos ]; then
     [ "$BROWSER" = open ] || exit 3
+    command -v is_distro >/dev/null && exit 7
     case "$PATH" in *"$ENV_HOME/os/linux/bin"*) exit 4 ;; esac
+fi
+if [ "$ENV_OS" = linux ]; then
+    command -v is_distro >/dev/null || exit 8
 fi
 if [ "$ENV_DISTRO" = arch ]; then
     case "$PATH" in *"$ENV_HOME/os/archlinux/bin"*) ;; *) exit 5 ;; esac
@@ -65,13 +69,4 @@ fi
         assert result.returncode == 0 and 'Setup complete' in result.stdout, result.stderr
         assert not (test_home / '.profile').exists(), 'Dry run created user links'
 
-aliases = {
-    'apps/lib.sh':'lib/apps.sh', 'dotfiles/shell/functions.sh':'lib/shell.sh',
-    'bin/color_pick':'bin/color-pick', 'bin/screenshot_sel':'bin/screenshot-region',
-    'bin/screenrec_sel':'bin/screenrec-region', 'bin/chroot.sh':'bin/enter-chroot',
-    'bin/colors.sh':'bin/terminal-colors', 'os/gentoo/bin/chroot.sh':'bin/enter-chroot',
-    'setup/gnome-setup.sh':'setup/desktop/setup-gnome-text.sh', 'setup/setup-systemd.sh':'setup/system/setup-tmpfs.sh',
-}
-for old, new in aliases.items():
-    assert (root / old).is_symlink() and (root / old).resolve() == root / new, old
-print('PASS: Bash/Zsh library loading, simulated macOS/Linux selection, installer dry-runs, and compatibility links')
+print('PASS: Bash/Zsh library loading, simulated macOS/Linux selection and installer dry-runs')

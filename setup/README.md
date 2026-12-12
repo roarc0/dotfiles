@@ -5,9 +5,8 @@ links user configuration and calls `desktop/setup-oh-my-zsh.sh`; it does not run
 script in this directory.
 
 `tools/` contains software installers, `desktop/` contains desktop and shell setup,
-`system/` contains host configuration, and `systemd/` holds service templates and
-their installers. Old paths in `bin/` and the setup root remain compatibility
-symlinks. Use the canonical paths below for new callers.
+`system/` contains host configuration, and `storage/` contains Btrfs/ZFS workflows.
+Use the canonical paths below; old aliases have been removed.
 
 | Area | Entrypoint |
 | --- | --- |
@@ -16,12 +15,12 @@ symlinks. Use the canonical paths below for new callers.
 | Media disk permissions and export repair | `system/setup-media-disk.sh` and `system/49-media-disk.rules` (root required) |
 | DuckDNS user service and timer | `system/setup-duckdns.sh` (installs without enabling) |
 | Shell setup | `desktop/setup-oh-my-zsh.sh`, `desktop/setup-zim.sh`, `desktop/setup-tmux.sh` |
-| npm tools | `tools/setup-npm.sh` (uses the shell environment's `install_link`) |
+| npm tools | `tools/setup-npm.sh` (loads the shared install helpers) |
 | Boot and temporary filesystem settings | `system/setup-grub.sh`, `system/setup-tmpfs.sh` (root required) |
 | Desktop configuration | `desktop/setup-sway.sh`, `desktop/setup-gnome.sh`, `desktop/setup-gnome-text.sh`, `desktop/setup-folder-icons.py` |
 | Fonts and desktop software | `desktop/install-*.sh` (fonts, Alacritty desktop files, Flatpaks, Zed) |
 | Debian Wireshark capture permissions | `system/setup-wireshark-debian.sh` |
-| System service templates/installers | `systemd/` |
+| Storage setup and maintenance | `storage/btrfs/`, `storage/zfs/` |
 
 Tests live in `../tests/`. Shared functions live in `../lib/` and shell aliases in
 `../dotfiles/shell/`; normal command entrypoints remain in `../bin/`.
@@ -51,9 +50,6 @@ The native user service replaces the old system updater and container variants.
 - `desktop/setup-gnome-text.sh` adjusts text scaling and replaces the GTK4 CSS file;
   `desktop/setup-gnome.sh` applies broader desktop preferences and installs a font.
   They remain separate because combining them would change what each command does.
-- `systemd/` contains legacy templates, not automatically enabled services.
-  The broken `nethealth` setup was retired; this does not remove any previously
-  installed host units. Use `system/check-network.sh` and `syscheck --category systemd`
-  for diagnostics. The network restart timer
-  deliberately restarts NetworkManager on a failed connectivity check.
-- Storage and container workflows remain under `../scripts/`.
+- Legacy systemd watchdog/startup templates and Distrobox/Toolbox scripts were
+  removed. No host units or containers were stopped or uninstalled by this cleanup.
+  Use `system/check-network.sh` and `syscheck --category systemd` for diagnostics.

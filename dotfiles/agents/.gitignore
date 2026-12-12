@@ -1,0 +1,4 @@
+# Agent configuration snapshots exclude runtime databases, logs and dependencies.
+*.sqlite*
+*.log
+node_modules/

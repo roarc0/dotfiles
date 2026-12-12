@@ -64,6 +64,7 @@ case "$SOURCE" in '~/'*) SOURCE="$HOME/${SOURCE#\~/}" ;; esac
 ENV_HOME="${ENV_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
 ENV_HOME="$(cd "$ENV_HOME" && pwd -P)"
 . "$ENV_HOME/lib/shell.sh"
+. "$ENV_HOME/lib/install.sh"
 
 # Validate source exists
 if [ ! -e "$SOURCE" ]; then

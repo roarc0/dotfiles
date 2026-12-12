@@ -1,1 +1,0 @@
-desktop/setup-oh-my-zsh.sh
