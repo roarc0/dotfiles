@@ -102,7 +102,7 @@ Install the small service dashboard, then check Linux DNS and service HTTPS:
 
 `--fix` requests sudo, repairs the systemd-resolved symlink if needed, makes
 Chrome use system DNS, and enables persistent Tailscale Serve HTTPS for the
-dashboard on port 443, Sonarr on 8989, and MLDonkey on 4080. The main
+dashboard on port 443, Sonarr on 8989, and MLDonkey on 4081. The main
 `https://<machine>.<tailnet>.ts.net/` address opens the dashboard; each app keeps
 its own port. The script restarts Sonarr with its HTTP backend on loopback so
 Tailscale can handle HTTPS on 8989. Other app links use their existing protocols.

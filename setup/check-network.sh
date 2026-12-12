@@ -34,7 +34,7 @@ if [ "$mode" = --fix ]; then
 import json, sys
 s = json.load(sys.stdin)
 for port, targets in [(443, [sys.argv[2], "http://127.0.0.1:8989"]),
-                      (8989, ["http://127.0.0.1:8989"]), (4080, ["http://127.0.0.1:4080"])]:
+                      (8989, ["http://127.0.0.1:8989"]), (4081, ["http://127.0.0.1:4081"])]:
     handler = s.get("Web", {}).get(f"{sys.argv[1]}:{port}", {}).get("Handlers", {}).get("/")
     assert handler is None or handler in [{"Proxy": t} for t in targets], f"HTTPS :{port} already serves another target"
     tcp = s.get("TCP", {}).get(str(port))
@@ -63,7 +63,7 @@ for port, targets in [(443, [sys.argv[2], "http://127.0.0.1:8989"]),
     systemctl --user daemon-reload
     systemctl --user restart sonarr
     sudo tailscale serve --bg --yes --https=8989 "$sonarr"
-    sudo tailscale serve --bg --yes --https=4080 http://127.0.0.1:4080
+    sudo tailscale serve --bg --yes --https=4081 http://127.0.0.1:4081
     sudo tailscale serve --bg --yes --https=443 "$target"
     echo "In Chrome, open chrome://policy and Reload policies; DnsOverHttpsMode should be off."
     echo "This local policy makes Chrome show 'Managed by your organization'."

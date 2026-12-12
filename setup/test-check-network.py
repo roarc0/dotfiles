@@ -42,7 +42,7 @@ else:
         ({"TCP": {"443": {"TCPForward": "127.0.0.1:8443"}}}, False),
         ({"Web": {hostname + ":8989": {"Handlers": {
             "/": {"Proxy": "http://127.0.0.1:8123"}}}}}, False),
-        ({"TCP": {"4080": {"TCPForward": "127.0.0.1:8443"}}}, False),
+        ({"TCP": {"4081": {"TCPForward": "127.0.0.1:8443"}}}, False),
     ]
     for config, reaches_sudo in cases:
         log = work / "sudo.log"
