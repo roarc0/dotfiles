@@ -1,5 +1,11 @@
 #!/usr/bin/env sh
 
+repo_dir=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE:-$0}")/../.." && pwd)
+. "$repo_dir/lib/shell.sh"
+require_os Linux || exit 1
+require_arch x86_64 || exit 1
+require_commands curl tar sed || exit 1
+
 URL="https://zed.dev/api/releases/stable/latest/zed-linux-x86_64.tar.gz"
 INSTALL_DIR="$HOME/.local/"
 

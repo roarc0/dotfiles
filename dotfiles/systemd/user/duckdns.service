@@ -4,5 +4,5 @@ Description=DuckDNS dynamic DNS updater
 [Service]
 Type=oneshot
 EnvironmentFile=%h/.config/duckdns/duckdns.env
-ExecStart=%h/env/bin/duckdns
+ExecStart=%h/env/os/unixlike/bin/duckdns
 TimeoutStartSec=40s

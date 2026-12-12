@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+
+repo_dir=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE:-$0}")/../.." && pwd)
+. "$repo_dir/lib/shell.sh"
+require_os Linux || exit 1
+require_commands cmp install findmnt grep stat umount mount exportfs || exit 1
 set -euo pipefail
 [[ $EUID -eq 0 ]] || { echo 'Run with sudo or pkexec to install the media disk policy.' >&2; exit 1; }
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)

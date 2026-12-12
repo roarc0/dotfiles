@@ -5,7 +5,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-script = Path(__file__).resolve().parents[1] / 'bin' / 'syscheck'
+script = Path(__file__).resolve().parents[1] / 'os' / 'linux' / 'bin' / 'syscheck'
 mock = r'''#!/usr/bin/env python3
 import os, sys
 from pathlib import Path

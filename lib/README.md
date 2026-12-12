@@ -5,7 +5,7 @@ choose when to run them and retain control over error handling and privileges.
 
 | File | Purpose and platform |
 | --- | --- |
-| `shell.sh` | Common utilities for sh/Bash/Zsh on Linux and macOS: `echoc`, `einfo`, `eok`, `edry`, `ewarn`, `eerror`, `ask`, `has_command`, `is_root`, `run_as_root`. |
+| `shell.sh` | Common utilities for sh/Bash/Zsh on Linux and macOS: `echoc`, `einfo`, `eok`, `edry`, `ewarn`, `eerror`, `ask`, `has_command`, `require_commands`, `require_os`, `require_arch`, `is_root`, `run_as_root`. |
 | `install.sh` | Backup, link, dry-run, and config-destination helpers. Source `shell.sh` first. |
 | `linux.sh` | Linux-only helpers, currently `is_distro` (matches the exact `/etc/os-release` ID). Only auto-loaded on Linux. |
 | `apps.sh` | App onboarding and Quadlet lifecycle helpers. Linux with a systemd user manager and Podman; app entrypoints use `sh`. |
@@ -39,3 +39,6 @@ Canonical commands use lowercase hyphenated names without an extension. Shell
 setup scripts and sourced libraries use `.sh`; Python setup scripts use `.py`.
 Use only canonical file paths. Repository symlinks and compatibility aliases are
 not retained; installer-created home links are separate from repository contents.
+
+Setup scripts call `require_os`, `require_arch`, and `require_commands` before
+changes. These helpers return failure; callers use `|| exit 1` to stop safely.

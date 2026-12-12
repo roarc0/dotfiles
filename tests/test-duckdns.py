@@ -23,7 +23,7 @@ sys.exit(int(os.environ.get('DUCK_TEST_EXIT','0')))
     env = dict(os.environ, PATH=f'{work}:{os.environ["PATH"]}',
                DUCKDNS_DOMAIN='example,second', DUCKDNS_TOKEN='test-only-placeholder', DUCK_TEST_LOG=str(log))
     for response, code, expected in [('OK', '0', 0), ('KO', '0', 1), ('', '7', 7)]:
-        result = subprocess.run([str(root / 'bin' / 'duckdns')],
+        result = subprocess.run([str(root / 'os/unixlike/bin' / 'duckdns')],
                                 env=dict(env, DUCK_TEST_RESPONSE=response, DUCK_TEST_EXIT=code),
                                 capture_output=True, text=True, timeout=5)
         assert result.returncode == expected, result
@@ -35,7 +35,7 @@ sys.exit(int(os.environ.get('DUCK_TEST_EXIT','0')))
     for field, value in [('DUCKDNS_TOKEN', ''), ('DUCKDNS_TOKEN', 'bad\nurl=evil'),
                          ('DUCKDNS_DOMAIN', ''), ('DUCKDNS_DOMAIN', 'example&clear=true')]:
         log.unlink(missing_ok=True)
-        result = subprocess.run([str(root / 'bin' / 'duckdns')], env=dict(env, **{field:value}), capture_output=True, timeout=5)
+        result = subprocess.run([str(root / 'os/unixlike/bin' / 'duckdns')], env=dict(env, **{field:value}), capture_output=True, timeout=5)
         assert result.returncode == 2 and not log.exists()
 
     if sys.platform != 'linux':

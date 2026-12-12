@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+
+repo_dir=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE:-$0}")/../../.." && pwd)
+. "$repo_dir/lib/shell.sh"
+require_commands zpool zfs || exit 1
 # Show status of ZFS pools and datasets.
 # Usage: sudo ./status.sh [pool_name]
 #   If pool_name is omitted, shows all pools.

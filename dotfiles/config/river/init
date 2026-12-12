@@ -8,9 +8,9 @@ riverctl border-color-urgent 0xdc143c
 riverctl border-color-unfocused 0x60587a
 riverctl border-width 2
 
-riverctl map normal $mod+Shift S spawn ~/env/bin/start-launcher
-riverctl map normal $mod+Shift x spawn ~/env/bin/start-lockscreen
-riverctl map normal $mod P spawn ~/env/bin/screenshot-region
+riverctl map normal $mod+Shift S spawn ~/env/os/linux/bin/start-launcher
+riverctl map normal $mod+Shift x spawn ~/env/os/linux/bin/start-lockscreen
+riverctl map normal $mod P spawn ~/env/os/linux/bin/screenshot-region
 
 # Set keyboard repeat rate
 riverctl set-repeat 50 300

@@ -1,5 +1,11 @@
 #!/usr/bin/env sh
 
+repo_dir=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE:-$0}")/../.." && pwd)
+. "$repo_dir/lib/shell.sh"
+require_os Linux || exit 1
+require_arch x86_64 || exit 1
+require_commands curl tar || exit 1
+
 HELM_VERSION="v3.15.1"
 ARCH="linux-amd64"
 HELM_URL="https://get.helm.sh/helm-$HELM_VERSION-$ARCH.tar.gz"

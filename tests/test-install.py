@@ -27,9 +27,9 @@ with tempfile.TemporaryDirectory() as directory:
     icons = repo / 'setup/desktop/setup-folder-icons.py'
     icons.write_text('#!/bin/sh\necho called >> "$HOME/icons-called"\n')
     icons.chmod(0o755)
-    (repo / 'bin').mkdir()
-    defaults = repo / 'os/macos/bin/macos-apply-defaults'
-    defaults.parent.mkdir(parents=True)
+    (repo / 'os/unixlike/bin').mkdir(parents=True)
+    defaults = repo / 'setup/desktop/setup-macos-defaults.sh'
+    defaults.parent.mkdir(parents=True, exist_ok=True)
     defaults.write_text('#!/bin/sh\nexit 88\n')
     defaults.chmod(0o755)
     mock = work / 'mock'
@@ -76,13 +76,13 @@ with tempfile.TemporaryDirectory() as directory:
         target.unlink()
         target.write_text('local customization')
         (home / '.bashrc.bak').write_text('older backup')
-        result = run(root / 'bin/dotfiles-doctor', '--fix')
+        result = run(root / 'os/unixlike/bin/dotfiles-doctor', '--fix')
         assert result.returncode == 0, result.stderr
         assert target.resolve() == repo / 'dotfiles/bashrc'
         backup, = home.glob('.bashrc.before-env.*/original')
         assert backup.read_text() == 'local customization'
         assert (home / '.bashrc.bak').read_text() == 'older backup'
-        assert run(root / 'bin/dotfiles-doctor', '--fix').returncode == 0
+        assert run(root / 'os/unixlike/bin/dotfiles-doctor', '--fix').returncode == 0
         assert len(list(home.glob('.bashrc.before-env.*'))) == 1
         result = run(repo / 'install.sh', '--uninstall')
         assert result.returncode == 0, result.stderr

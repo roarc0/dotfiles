@@ -1,4 +1,14 @@
 #!/usr/bin/env bash
+
+repo_dir=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE:-$0}")/../.." && pwd)
+. "$repo_dir/lib/shell.sh"
+require_os Linux || exit 1
+require_arch x86_64 aarch64 || exit 1
+require_commands curl npm unzip || exit 1
+if ! has_command pipx && ! has_command pip3; then
+  eerror 'pipx or pip3 is required'
+  exit 1
+fi
 set -e
 
 # ── helpers ────────────────────────────────────────────────────────────────────

@@ -1,5 +1,11 @@
 #!/usr/bin/env sh
 
+repo_dir=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE:-$0}")/../.." && pwd)
+. "$repo_dir/lib/shell.sh"
+require_os Linux || exit 1
+require_arch x86_64 || exit 1
+require_commands curl unzip || exit 1
+
 if command -v rpk >/dev/null 2>&1; then
   rpk --version
 fi

@@ -1,0 +1,13 @@
+# Shared Unix-like shell settings; loaded before OS and distro profiles.
+for script in aliases.sh aliases-k8s.sh aliases-docker.sh; do
+    [ -f "$ENV_HOME/dotfiles/shell/$script" ] && . "$ENV_HOME/dotfiles/shell/$script"
+done
+[ -f "$ENV_HOME/lib/shell.sh" ] && . "$ENV_HOME/lib/shell.sh"
+[ -f "$ENV_HOME/lib/install.sh" ] && . "$ENV_HOME/lib/install.sh"
+
+export GIT_TERMINAL_PROMPT=1
+export EDITOR=nvim
+export VISUAL=$EDITOR
+export MERGETOOL=meld
+export AWS_PAGER=""
+unset SSH_ASKPASS

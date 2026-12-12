@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
 
+repo_dir=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE:-$0}")/../.." && pwd)
+. "$repo_dir/lib/shell.sh"
+require_os Linux || exit 1
+require_commands cargo || exit 1
+
 cargo_install() {
   if [[ $1 == *".git"* ]]; then
     printf "\033[31mInstalling %s from git\033[0m\n" "$1"

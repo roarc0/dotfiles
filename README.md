@@ -21,7 +21,6 @@ This will:
 ## Structure
 
 ```
-bin/              # Everyday commands on PATH
 dotfiles/         # Home directory configs
   agents/         # Agent configuration snapshots grouped by host
   snapshots/      # Package inventories grouped by host
@@ -39,9 +38,11 @@ setup/            # Installation, configuration, and repair entrypoints
   desktop/        # Desktop, fonts, editor, and shell setup
   system/         # Boot, filesystem, networking, and host permissions
   storage/        # Btrfs and ZFS setup/maintenance workflows
+  git/            # Tracked repository hooks and opt-in installer
 tests/            # Setup and system-check regression tests
 apps/             # App containers, configuration, and lifecycle scripts
-os/               # OS/distro-specific overlays
+os/               # Cumulative shell profiles and everyday commands
+  unixlike/       # Shared profile/bin for Linux and macOS
   linux/          # Generic Linux profile/bin (always loaded on Linux)
   macos/          # macOS profile/bin
   ubuntu/         # Ubuntu-specific overrides
@@ -56,16 +57,21 @@ install.sh        # Setup script
 
 `dotfiles/profile` is sourced by shells and sets up:
 - `$ENV_HOME` — repo root directory
-- `$PATH` — includes `bin/` and OS/distro-specific `bin/`
+- `$PATH` — includes each loaded profile’s `os/<profile>/bin/`
 - Aliases from `dotfiles/shell/` and common/install helpers from `lib/`
 - OS/distro profile overlays if available
 - `$ENV_OS` / `$ENV_DISTRO` — resolved runtime platform values
 
 OS and distro detection is automatic via `$OSTYPE` (or `uname -s`) and `/etc/os-release`.
 Load order:
-1. `os/macos/profile` on macOS, or
-2. `os/linux/profile` on Linux, then `os/<distro>/profile` if present
-   (`ID=arch` maps to the existing `os/archlinux/` directory).
+1. `os/unixlike/profile` on both platforms.
+2. `os/macos/profile` on macOS, or `os/linux/profile` on Linux.
+3. `os/<distro>/profile` on Linux when present (`ID=arch` maps to `archlinux`).
+
+Each layer adds its `bin/` to PATH before loading its profile. More specific
+commands take precedence: Gentoo loads `unixlike → linux → gentoo`; macOS loads
+`unixlike → macos`. `$ENV_PROFILES` lists the selected layers. Open a new shell
+after moving commands so PATH uses the new directories.
 
 Setup entrypoints are listed in [setup/README.md](setup/README.md). Invoke them
 individually as needed; the root installer remains `./install.sh`.
@@ -216,10 +222,9 @@ Environment variables for LLM tools and work-related settings (GOPRIVATE, etc.) 
 
 ## Adding Tools
 
-Place executable shell scripts or binaries in `bin/` to make them available system-wide.
-Run `./install.sh` to add them to `$PATH`.
-
-Keep `bin/` flat for everyday commands. Put installers in `setup/tools/`, desktop
+Place shared everyday commands in `os/unixlike/bin/`; Linux-only commands belong
+in `os/linux/bin/`, and OS/distro overrides in their own `os/<platform>/bin/`.
+The shell profile adds these directories to your PATH. Keep each command directory flat. Put installers in `setup/tools/`, desktop
 configuration in `setup/desktop/`, and host setup in `setup/system/`. Use
 `install-*` for software installation, `setup-*` for configuration, and `check-*`
 for diagnostics. Shell setup scripts use `.sh`, Python scripts `.py`; ordinary
@@ -230,6 +235,7 @@ or repository symlinks behind.
 ## Customization
 
 Create OS/distro profiles for machine-family settings:
+- `os/unixlike/profile` for shared Linux/macOS settings
 - `os/linux/profile` for generic Linux exports/aliases
 - `os/macos/profile` for macOS-specific exports/aliases
 - `os/<distro>/profile` for distro-specific overrides (Ubuntu/Arch/Gentoo)

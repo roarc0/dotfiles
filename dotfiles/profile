@@ -1,11 +1,5 @@
 #!/usr/bin/env sh
 
-# Prevent duplicate PATH/function mutations when sourced multiple times.
-#if [ "${DOTFILES_PROFILE_LOADED:-0}" = "1" ]; then
-#    return 0 2>/dev/null || true
-#fi
-#export DOTFILES_PROFILE_LOADED=1
-
 # Resolve ENV_HOME from this profile path (or fallback to ~/env).
 PROFILE_SOURCE_PATH=""
 if [ -n "${ZSH_VERSION:-}" ]; then
@@ -43,19 +37,11 @@ if [ -n "${ENV_HOME:-}" ]; then
     export ENV_HOME
 fi
 
+# Load local settings before selecting profiles.
 if [ -n "${ENV_HOME:-}" ]; then
-    export PATH="${ENV_HOME}/bin:${PATH}"
-    # Load optional repository-level .env file.
     ENV_FILE="$ENV_HOME/.env"
     [ -f "$ENV_FILE" ] && . "$ENV_FILE"
     export ENV_FILE
-
-    # Local aliases/functions first.
-    for script in aliases.sh aliases-k8s.sh aliases-docker.sh; do
-        [ -f "$ENV_HOME/dotfiles/shell/$script" ] && . "$ENV_HOME/dotfiles/shell/$script"
-    done
-    [ -f "$ENV_HOME/lib/shell.sh" ] && . "$ENV_HOME/lib/shell.sh"
-    [ -f "$ENV_HOME/lib/install.sh" ] && . "$ENV_HOME/lib/install.sh"
 fi
 
 # Detect OS and load OS/distro overlays.
@@ -63,13 +49,14 @@ OS_PROFILE=""
 OS_PROFILE_EXTRA=""
 ENV_OS="unknown"
 ENV_DISTRO="unknown"
+ENV_PROFILES="unixlike"
 case "${OSTYPE:-$(uname -s 2>/dev/null || echo unknown)}" in
     darwin*|Darwin*)
         ENV_OS="macos"
         ENV_DISTRO="macos"
+        ENV_PROFILES="$ENV_PROFILES macos"
         if [ -n "${ENV_HOME:-}" ]; then
             OS_PROFILE="$ENV_HOME/os/macos/profile"
-            [ -d "$ENV_HOME/os/macos/bin" ] && export PATH="${ENV_HOME}/os/macos/bin:${PATH}"
         fi
 
         # macOS: add Homebrew paths early (Apple Silicon + Intel).
@@ -82,10 +69,9 @@ case "${OSTYPE:-$(uname -s 2>/dev/null || echo unknown)}" in
         ;;
     linux*|Linux*)
         ENV_OS="linux"
+        ENV_PROFILES="$ENV_PROFILES linux"
         if [ -n "${ENV_HOME:-}" ]; then
-            [ -f "$ENV_HOME/lib/linux.sh" ] && . "$ENV_HOME/lib/linux.sh"
             OS_PROFILE="$ENV_HOME/os/linux/profile"
-            [ -d "$ENV_HOME/os/linux/bin" ] && export PATH="${ENV_HOME}/os/linux/bin:${PATH}"
         fi
 
         if [ -f /etc/os-release ]; then
@@ -96,7 +82,7 @@ case "${OSTYPE:-$(uname -s 2>/dev/null || echo unknown)}" in
             [ "$DISTRO_ID" != arch ] || DISTRO_DIR=archlinux
             if [ -n "${ENV_HOME:-}" ] && [ -d "$ENV_HOME/os/$DISTRO_DIR" ]; then
                 OS_PROFILE_EXTRA="$ENV_HOME/os/$DISTRO_DIR/profile"
-                [ -d "$ENV_HOME/os/$DISTRO_DIR/bin" ] && export PATH="${ENV_HOME}/os/$DISTRO_DIR/bin:${PATH}"
+                [ "$DISTRO_DIR" = linux ] || ENV_PROFILES="$ENV_PROFILES $DISTRO_DIR"
             fi
         fi
         ;;
@@ -105,9 +91,17 @@ export ENV_OS
 export ENV_DISTRO
 export OS_PROFILE
 export OS_PROFILE_EXTRA
+export ENV_PROFILES
 
-[ -f "$OS_PROFILE" ] && . "$OS_PROFILE"
-[ -f "$OS_PROFILE_EXTRA" ] && . "$OS_PROFILE_EXTRA"
+# Split profile names explicitly so this also works with Zsh's default splitting.
+if [ -n "${ENV_HOME:-}" ]; then
+    for profile_dir in $(printf '%s\n' "$ENV_PROFILES"); do
+        profile_dir="$ENV_HOME/os/$profile_dir"
+        [ -d "$profile_dir/bin" ] && export PATH="$profile_dir/bin:$PATH"
+        [ -f "$profile_dir/profile" ] && . "$profile_dir/profile"
+    done
+    unset profile_dir
+fi
 
 if [ -n "$GOPATH" ]; then
     export PATH="${GOPATH}/bin:$PATH"
@@ -116,13 +110,6 @@ fi
 if [ -d "$HOME/.local/bin" ]; then
     export PATH="$HOME/.local/bin:$PATH"
 fi
-
-export GIT_TERMINAL_PROMPT=1
-export EDITOR=nvim
-export VISUAL=$EDITOR
-export MERGETOOL=meld
-export AWS_PAGER=""
-unset SSH_ASKPASS
 
 # Work-related environment
 export GOPRIVATE="github.com/c-wire/*"

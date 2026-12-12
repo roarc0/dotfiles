@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+
+repo_dir=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE:-$0}")/../.." && pwd)
+. "$repo_dir/lib/shell.sh"
+require_os Linux || exit 1
+require_commands tailscale systemctl resolvectl nmcli python3 curl readlink || exit 1
 set -euo pipefail
 
 case "${1:---check}" in
@@ -7,9 +12,6 @@ case "${1:---check}" in
 esac
 [ "$#" -le 1 ] || { echo "Expected at most one argument" >&2; exit 2; }
 
-for cmd in tailscale systemctl resolvectl nmcli python3 curl readlink; do
-    command -v "$cmd" >/dev/null || { echo "Missing command: $cmd" >&2; exit 1; }
-done
 
 ts_host=$(tailscale status --json | python3 -c '
 import json, re, sys
@@ -25,6 +27,7 @@ target=http://127.0.0.1:8080
 sonarr=http://127.0.0.1:8989
 
 if [ "$mode" = --fix ]; then
+    require_commands sudo cmp install mktemp || exit 1
     echo "Repair system DNS if needed and enable the dashboard and service HTTPS links."
     echo "Chrome Enhanced Protection and VPN profiles are left intact."
     curl --fail --silent --show-error --max-time 10 --output /dev/null "$target"

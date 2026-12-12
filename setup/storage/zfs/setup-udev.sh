@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+
+repo_dir=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE:-$0}")/../../.." && pwd)
+. "$repo_dir/lib/shell.sh"
+require_os Linux || exit 1
+require_commands zpool zfs udevadm systemctl || exit 1
 # Installs a udev rule that auto-imports and mounts a ZFS pool
 # whenever the enclosure disks are plugged in.
 #

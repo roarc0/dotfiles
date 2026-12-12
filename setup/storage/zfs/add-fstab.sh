@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+
+repo_dir=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE:-$0}")/../../.." && pwd)
+. "$repo_dir/lib/shell.sh"
+require_os Linux || exit 1
+require_commands systemctl || exit 1
 # Add a ZFS dataset to /etc/fstab with nofail so systemd won't halt boot on failure.
 # Usage: sudo ./add-fstab.sh [pool_name] [mountpoint]
 

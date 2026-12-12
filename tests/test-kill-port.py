@@ -6,7 +6,7 @@ import subprocess
 import sys
 import tempfile
 
-script = Path(__file__).resolve().parents[1] / 'bin' / 'kill-port'
+script = Path(__file__).resolve().parents[1] / 'os/unixlike/bin' / 'kill-port'
 for args in [[], ['0'], ['65536'], ['-1'], ['80junk'], ['80', '81']]:
     result = subprocess.run([str(script), *args], capture_output=True, timeout=5)
     assert result.returncode == 2, args

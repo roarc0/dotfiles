@@ -28,16 +28,16 @@ with tempfile.TemporaryDirectory() as directory:
     settings = home / '.claude/settings.json'
     settings.parent.mkdir()
     settings.write_text('{"theme":"dark"}\n')
-    run('bin/agent-backup', 'save')
+    run('os/unixlike/bin/agent-backup', 'save')
     saved = repo / 'dotfiles/agents/testhost/claude/settings.json'
     assert saved.read_bytes() == settings.read_bytes()
-    assert 'claude/settings.json' in run('bin/agent-backup', 'list')
+    assert 'claude/settings.json' in run('os/unixlike/bin/agent-backup', 'list')
     settings.write_text('{}\n')
-    run('bin/agent-backup', 'restore')
+    run('os/unixlike/bin/agent-backup', 'restore')
     assert saved.read_bytes() == settings.read_bytes()
     packages = repo / 'dotfiles/snapshots/testhost/brew.txt'
     packages.parent.mkdir(parents=True)
     packages.write_text('example\n')
-    assert 'no changes since last snapshot' in run('bin/pkg-snapshot', 'diff')
+    assert 'no changes since last snapshot' in run('os/unixlike/bin/pkg-snapshot', 'diff')
     assert not (repo / 'data').exists()
 print('PASS: save/list/restore agent configs and compare package inventories under dotfiles; disposable home only')

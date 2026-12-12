@@ -27,6 +27,7 @@ else:
         "sudo": "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$TEST_SUDO_LOG\"\nexit 77\n",
         "systemctl": "#!/bin/sh\nexit 98\n",
         "resolvectl": "#!/bin/sh\nexit 98\n",
+        "uname": "#!/bin/sh\necho Linux\n",
         "nmcli": "#!/bin/sh\nexit 98\n",
     }
     for name, content in commands.items():

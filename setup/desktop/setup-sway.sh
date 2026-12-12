@@ -1,6 +1,12 @@
 #!/usr/bin/env sh
 
+repo_dir=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE:-$0}")/../.." && pwd)
+. "$repo_dir/lib/shell.sh"
+require_os Linux || exit 1
+require_commands sudo sed || exit 1
+
 FILE_PATH="/usr/share/wayland-sessions/sway.desktop"
+[ -f "$FILE_PATH" ] || { eerror "Missing $FILE_PATH"; exit 1; }
 
 # Use sed to perform the replacement
 sudo sed -i 's/^Exec=sway$/Exec=env XDG_CURRENT_DESKTOP=sway dbus-run-session sway/g' "$FILE_PATH"

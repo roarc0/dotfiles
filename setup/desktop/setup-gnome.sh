@@ -1,5 +1,10 @@
 #!/usr/bin/env sh
 
+repo_dir=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE:-$0}")/../.." && pwd)
+. "$repo_dir/lib/shell.sh"
+require_os Linux || exit 1
+require_commands gsettings curl unzip fc-cache || exit 1
+
 #xdg-mime default org.gnome.Nautilus.desktop inode/directory
 
 gsettings set org.gnome.settings-daemon.plugins.media-keys screensaver '[<Shift><Alt>x]'

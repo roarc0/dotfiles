@@ -1,5 +1,9 @@
 #!/usr/bin/env sh
 
+repo_dir=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE:-$0}")/../.." && pwd)
+. "$repo_dir/lib/shell.sh"
+require_commands github-latest curl tar || exit 1
+
 FZF_URL=$(github-latest "junegunn/fzf")
 
 INSTALL_DIR="$HOME/.local/bin"

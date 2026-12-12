@@ -54,7 +54,7 @@ warn() { printf "%b%s%s%b\n" "$C_YELLOW" "$P_WARN" "$*" "$C_RESET"; }
 err() { printf "%b%s%s%b\n" "$C_RED" "$P_ERR" "$*" "$C_RESET"; }
 info() { printf "%b%s%s%b\n" "$C_BLUE" "$P_INFO" "$*" "$C_RESET"; }
 
-ENV_HOME="${ENV_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+ENV_HOME="${ENV_HOME:-$(cd "$(dirname "$0")/../../.." && pwd)}"
 DOTFILES="$ENV_HOME/dotfiles"
 
 # Determine CONFIG_DIR based on OS

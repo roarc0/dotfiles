@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+
+repo_dir=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE:-$0}")/../../.." && pwd)
+. "$repo_dir/lib/shell.sh"
+require_commands zfs mountpoint sudo rsync || exit 1
 # Backup home directory to ZFS dataset
 # Creates pulse_home_backup dataset if it doesn't exist
 # Syncs home intelligently: no hidden files, skips node_modules, caches, etc.

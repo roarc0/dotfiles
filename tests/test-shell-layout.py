@@ -17,17 +17,22 @@ with tempfile.TemporaryDirectory(prefix='env-layout-') as directory:
     release = work / 'os-release'
     profile = (root / 'dotfiles/profile').read_text().replace('/etc/os-release', str(release))
     (fixture / 'dotfiles/profile').write_text(profile)
-    for name in ['linux', 'macos', 'gentoo', 'ubuntu', 'archlinux']:
+    for name in ['unixlike', 'linux', 'macos', 'gentoo', 'ubuntu', 'archlinux']:
         target = fixture / 'os' / name
         (target / 'bin').mkdir(parents=True)
         source = root / 'os' / name / 'profile'
-        if source.exists(): shutil.copyfile(source, target / 'profile')
+        text = source.read_text() if source.exists() else ''
+        (target / 'profile').write_text(text + f'\nPROFILE_TRACE="${{PROFILE_TRACE:+$PROFILE_TRACE }}{name}"\n')
+        command = target / 'bin/profile-precedence'
+        command.write_text(f'#!/bin/sh\necho {name}\n')
+        command.chmod(0o755)
     script = r'''
 OSTYPE=$TEST_OSTYPE
 . "$HOME/env/dotfiles/profile"
 command -v install_link >/dev/null || exit 1
 command -v link_quadlet >/dev/null && exit 2
-printf '%s\n' "$ENV_OS" "$ENV_DISTRO" "$OS_PROFILE" "$OS_PROFILE_EXTRA"
+printf '%s\n' "$ENV_OS" "$ENV_DISTRO" "$OS_PROFILE" "$OS_PROFILE_EXTRA" "$ENV_PROFILES" "$PROFILE_TRACE"
+command -v profile-precedence
 if [ "$ENV_OS" = macos ]; then
     [ "$BROWSER" = open ] || exit 3
     command -v is_distro >/dev/null && exit 7
@@ -41,7 +46,7 @@ if [ "$ENV_DISTRO" = arch ]; then
     case "$(alias usys)" in *aurman*) ;; *) exit 6 ;; esac
 fi
 '''
-    shells = [['bash', '--noprofile', '--norc'], ['bash', '--posix'], ['zsh', '-f']]
+    shells = [['sh'], ['bash', '--noprofile', '--norc'], ['bash', '--posix'], ['zsh', '-f']]
     for shell in shells:
         if not shutil.which(shell[0]):
             print(f'SKIP: {shell[0]} profile checks (shell not installed)')
@@ -60,6 +65,10 @@ fi
             extra = fixture / 'os' / ('archlinux' if distro == 'arch' else distro) / 'profile'
             expected_extra = str(extra) if expected_os == 'linux' and extra.parent.is_dir() else ''
             assert lines[3] == expected_extra, lines
+            layers = ['unixlike', expected_os]
+            if expected_extra: layers.append('archlinux' if distro == 'arch' else distro)
+            assert lines[4] == lines[5] == ' '.join(layers), lines
+            assert lines[6] == str(fixture / 'os' / layers[-1] / 'bin/profile-precedence'), lines
 
     for ostype in ['linux-gnu', 'darwin']:
         env = dict(os.environ, HOME=str(test_home), USER='test', NO_COLOR='1')
@@ -69,4 +78,4 @@ fi
         assert result.returncode == 0 and 'Setup complete' in result.stdout, result.stderr
         assert not (test_home / '.profile').exists(), 'Dry run created user links'
 
-print('PASS: Bash/Zsh library loading, simulated macOS/Linux selection and installer dry-runs')
+print('PASS: sh/Bash/Zsh library loading, simulated macOS/Linux selection and installer dry-runs')

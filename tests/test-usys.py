@@ -78,7 +78,7 @@ with tempfile.TemporaryDirectory() as directory:
         command.write_text(mock)
         command.chmod(0o755)
     # Use the real helper: system Flatpak calls must use sudo, user calls must not.
-    (work / 'flatpak-update').symlink_to(root / 'bin/flatpak-update')
+    (work / 'flatpak-update').symlink_to(root / 'os/linux/bin/flatpak-update')
     calls = work / 'calls'
     keyring = work / 'gnupg'
     keyring.mkdir()

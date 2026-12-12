@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Reject new literal home paths in shared staged configuration and scripts."""
+from collections import Counter
+import re
+import subprocess
+import sys
+
+
+def git(*args):
+    return subprocess.check_output(['git', *args])
+
+
+def home_lines(blob):
+    if b'\0' in blob:
+        return []
+    return [line for line in blob.splitlines()
+            if re.search(rb'/(?:home|Users)/[A-Za-z0-9._-]+/', line)]
+
+
+def main():
+    changes = iter(git('diff', '--cached', '--name-status', '-z', '--find-renames',
+                       '--diff-filter=ACMR').decode().split('\0')[:-1])
+    rejected = []
+    for status in changes:
+        old = name = next(changes)
+        if status.startswith(('R', 'C')):
+            name = next(changes)
+        if name.startswith(('dotfiles/agents/', 'dotfiles/snapshots/')):
+            continue
+        if not (name.startswith(('dotfiles/', 'setup/', 'lib/', 'os/', 'apps/'))
+                or name == 'install.sh'):
+            continue
+        before = b'' if status == 'A' else git('show', f'HEAD:{old}')
+        after = git('show', f':{name}')
+        if Counter(home_lines(after)) - Counter(home_lines(before)):
+            rejected.append(name)
+    if rejected:
+        print('pre-commit: new literal home paths; use $HOME or a configurable path:', file=sys.stderr)
+        print('\n'.join(rejected), file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main())
+    except (subprocess.CalledProcessError, StopIteration, UnicodeError) as error:
+        sys.exit(f'pre-commit: could not inspect staged changes: {error}')

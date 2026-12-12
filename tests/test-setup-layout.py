@@ -14,14 +14,16 @@ for name in subprocess.check_output(['git', 'ls-files', '-z'], cwd=root).decode(
         assert not (root / name).is_symlink(), f'Repository symlink: {name}'
 assert not (root / 'scripts').exists() and not (root / 'data').exists()
 assert not list((root / 'setup').glob('*.sh'))
-assert not list((root / 'bin').glob('install-*'))
-assert not list((root / 'bin').glob('setup-*'))
+assert not (root / 'bin').exists()
+assert not list((root / 'os').glob('*/bin/install-*'))
+assert not list((root / 'os').glob('*/bin/setup-*'))
 
 if sys.platform == 'linux':
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory).resolve()
         desktop = work / 'setup/desktop'
         desktop.mkdir(parents=True)
+        shutil.copytree(root / 'lib', work / 'lib')
         commands = work / 'bin'
         commands.mkdir()
         for new in ['setup/desktop/install-fonts-linux.sh', 'setup/desktop/setup-gnome.sh']:
@@ -30,9 +32,10 @@ if sys.platform == 'linux':
         font = desktop / 'install-nerd-font-linux.sh'
         font.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "$FONT_CALLS"\n')
         font.chmod(0o755)
-        gsettings = commands / 'gsettings'
-        gsettings.write_text('#!/bin/sh\nexit 0\n')
-        gsettings.chmod(0o755)
+        for name in ['gsettings', 'curl', 'unzip', 'fc-cache']:
+            command = commands / name
+            command.write_text('#!/bin/sh\nexit 0\n')
+            command.chmod(0o755)
         log = work / 'fonts'
         env = dict(os.environ, HOME=str(work), PATH=f'{commands}:{os.environ["PATH"]}', FONT_CALLS=str(log))
         for entry, expected in [('setup/desktop/install-fonts-linux.sh', ['JetBrainsMono', 'NerdFontsSymbolsOnly', 'FiraCode', 'Hack']),

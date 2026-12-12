@@ -14,7 +14,7 @@ with tempfile.TemporaryDirectory() as directory:
     shutil.copytree(root / 'lib', repo / 'lib')
     env = dict(os.environ, HOME=str(home), ENV_HOME=str(repo))
     def track(source, answer=''):
-        return subprocess.run(['bash', str(root / 'bin/dotfiles-track-config'), str(source)],
+        return subprocess.run(['bash', str(root / 'os/unixlike/bin/dotfiles-track-config'), str(source)],
                               env=env, input=answer, text=True, capture_output=True, timeout=5)
 
     marker = work / 'executed'

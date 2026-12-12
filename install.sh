@@ -133,7 +133,7 @@ fi
 
 # Validate bin script dependencies
 einfo "Checking bin script dependencies..."
-cd "$ENV_HOME/bin" 2>/dev/null || exit 0
+cd "$ENV_HOME/os/unixlike/bin" 2>/dev/null || exit 0
 for script in convert-*; do
   [ -x "$script" ] || continue
   case "$script" in
@@ -152,14 +152,14 @@ else
 fi
 
 # Optional: apply macOS defaults if script exists
-if $IS_MACOS && [ -x "$ENV_HOME/os/macos/bin/macos-apply-defaults" ]; then
+if $IS_MACOS && [ -x "$ENV_HOME/setup/desktop/setup-macos-defaults.sh" ]; then
   if [ "$DRY_RUN" = true ]; then
-    edry "optional: $ENV_HOME/os/macos/bin/macos-apply-defaults"
+    edry "optional: $ENV_HOME/setup/desktop/setup-macos-defaults.sh"
   else
     read -p "Apply macOS system defaults? (y/n) " -n 1 -r
     echo
     if [ "$REPLY" = "y" ]; then
-      "$ENV_HOME/os/macos/bin/macos-apply-defaults"
+      "$ENV_HOME/setup/desktop/setup-macos-defaults.sh"
     fi
   fi
 fi

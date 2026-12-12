@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+
+repo_dir=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE:-$0}")/../../.." && pwd)
+. "$repo_dir/lib/shell.sh"
+require_os Linux || exit 1
+require_commands mountpoint sudo btrfs rsync || exit 1
 # Backup home directory to a Btrfs subvolume.
 # Run this after the filesystem is already mounted.
 

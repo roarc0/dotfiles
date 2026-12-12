@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+
+repo_dir=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE:-$0}")/../.." && pwd)
+. "$repo_dir/lib/shell.sh"
+require_os Linux Darwin || exit 1
+require_commands curl tar || exit 1
 set -euo pipefail
 
 VERSION=${1:-}

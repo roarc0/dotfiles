@@ -4,7 +4,7 @@ After=network-online.target
 
 [Service]
 Type=idle
-ExecStart=/bin/bash -c "/home/$USER/env/bin/tg_notify $HOSTNAME is up"
+ExecStart=/bin/bash -c "%h/env/os/unixlike/bin/tg-notify $HOSTNAME is up"
 
 [Install]
 WantedBy=default.target

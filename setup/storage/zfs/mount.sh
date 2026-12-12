@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+
+repo_dir=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE:-$0}")/../../.." && pwd)
+. "$repo_dir/lib/shell.sh"
+require_commands zpool zfs || exit 1
 # Import zfs1 pool and mount all datasets under /mnt/zohar
 # Usage: sudo ./mount.sh [pool_name] [mountpoint]
 

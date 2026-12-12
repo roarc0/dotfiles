@@ -5,7 +5,7 @@ import os
 import subprocess
 import tempfile
 
-script = (Path(__file__).resolve().parents[1] / 'bin' / 'syscheck').read_text()
+script = (Path(__file__).resolve().parents[1] / 'os' / 'linux' / 'bin' / 'syscheck').read_text()
 functions = script[script.index('check_encrypted_discards() {'):script.index('check_disk() {')]
 functions += script[script.index('check_faillock() {'):script.index('check_security() {')]
 harness = r'''

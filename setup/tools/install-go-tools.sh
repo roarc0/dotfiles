@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 
+repo_dir=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE:-$0}")/../.." && pwd)
+. "$repo_dir/lib/shell.sh"
+require_commands go git || exit 1
+
 go_install() {
   printf "\033[31mInstalling %s\033[0m\n" "$1"
   if ! go install "$1"; then

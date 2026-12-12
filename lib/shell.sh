@@ -65,3 +65,30 @@ is_root() {
 has_command() {
   command -v "$1" >/dev/null 2>&1
 }
+
+require_commands() {
+  local command
+  for command in "$@"; do
+    has_command "$command" || { eerror "Required command not found: $command"; return 1; }
+  done
+}
+
+require_os() {
+  local current allowed
+  current=$(uname -s) || return 1
+  for allowed in "$@"; do
+    [ "$current" != "$allowed" ] || return 0
+  done
+  eerror "Supported operating systems: $* (found $current)"
+  return 1
+}
+
+require_arch() {
+  local current allowed
+  current=$(uname -m) || return 1
+  for allowed in "$@"; do
+    [ "$current" != "$allowed" ] || return 0
+  done
+  eerror "Supported architectures: $* (found $current)"
+  return 1
+}

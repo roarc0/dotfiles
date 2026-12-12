@@ -4,7 +4,7 @@ from pathlib import Path
 import os
 import subprocess
 
-script = (Path(__file__).resolve().parents[1] / 'bin' / 'syscheck').read_text()
+script = (Path(__file__).resolve().parents[1] / 'os' / 'linux' / 'bin' / 'syscheck').read_text()
 function = script[script.index('check_export_mount() {'):script.index('check_services() {')]
 harness = r'''
 set -euo pipefail

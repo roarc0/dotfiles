@@ -3,6 +3,8 @@ import os
 import sys
 import json
 import logging
+if sys.platform != 'linux':
+    raise SystemExit('Folder icon setup requires Linux and Gio.')
 from gi.repository import Gio
 from argparse import ArgumentParser
 

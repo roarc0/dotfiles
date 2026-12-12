@@ -127,7 +127,7 @@
         "format": "{}",
         //"return-type": "json",
         "interval": 5,
-        "exec": "$HOME/env/bin/net-speed wlan0"
+        "exec": "$HOME/env/os/linux/bin/net-speed wlan0"
     },
     "custom/storage": {
         "format": " {}",

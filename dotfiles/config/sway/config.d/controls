@@ -5,8 +5,8 @@ bindsym $mod+Return exec $term
 bindsym $mod+Shift+x exec $locker
 bindsym Pause exec $locker
 bindsym $mod+d exec $menu
-bindsym --release Print exec ~/env/bin/screenshot
-bindsym --release Shift+Print exec ~/env/bin/screenshot-region
+bindsym --release Print exec ~/env/os/linux/bin/screenshot
+bindsym --release Shift+Print exec ~/env/os/linux/bin/screenshot-region
 
 bindsym $mod+Shift+c reload
 bindsym $mod+Shift+e exit

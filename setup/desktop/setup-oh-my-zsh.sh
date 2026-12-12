@@ -1,5 +1,9 @@
 #!/usr/bin/env sh
 
+repo_dir=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE:-$0}")/../.." && pwd)
+. "$repo_dir/lib/shell.sh"
+require_commands curl git zsh || exit 1
+
 OH_MY_ZSH="$HOME/.oh-my-zsh/"
 OH_MY_ZSH_PLUGINS="$OH_MY_ZSH/plugins/"
 
