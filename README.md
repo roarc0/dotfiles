@@ -15,7 +15,7 @@ This will:
 - Link shell configs (`~/.zshrc`, `~/.bashrc`, `~/.profile`)
 - Install bin scripts to PATH
 - Apply OS-specific setup (XDG dirs on Linux, VSCode paths on both)
-- Symlink config files from `dotfiles/config/*` to `~/.config/` (or `~/Library/Application Support/` on macOS)
+- Symlink config files from `dotfiles/config/*` to platform-appropriate locations
 - Setup Oh My Zsh if available
 
 ## Structure
@@ -60,7 +60,8 @@ install.sh        # Setup script
 OS and distro detection is automatic via `$OSTYPE` (or `uname -s`) and `/etc/os-release`.
 Load order:
 1. `os/macos/profile` on macOS, or
-2. `os/linux/profile` on Linux, then `os/<distro>/profile` if present.
+2. `os/linux/profile` on Linux, then `os/<distro>/profile` if present
+   (`ID=arch` maps to the existing `os/archlinux/` directory).
 
 Setup entrypoints are listed in [setup/README.md](setup/README.md). Invoke them
 individually as needed; the root installer remains `./install.sh`.
@@ -71,7 +72,6 @@ Use `dotfiles-track-config` to add a new config folder to version control:
 
 ```bash
 dotfiles-track-config ~/.config/nvim
-dotfiles-track-config ~/.ssh
 dotfiles-track-config ~/.mytool
 ```
 
@@ -82,11 +82,32 @@ This will:
 
 Then run `./install.sh` on other machines to recreate the symlinks.
 
+Track individual non-sensitive configurations only. The tracker refuses known
+credential stores (SSH/GPG/cloud/container credentials), external symlinks, and
+whole home/config directories. These guards are not a secret scanner: review
+the diff before committing. Replacements preserve old files or directories in
+unique `<path>.before-env.*/original` backups, ignored by Git. The installer and
+doctor use the same backup helper; restore a backup manually after removing the
+replacement symlink if needed. Existing `.bak` files are left untouched.
+
 Gentoo update details and recovery commands are in [os/gentoo/README.md](os/gentoo/README.md).
 
 Shared helper usage and command naming are documented in [lib/README.md](lib/README.md).
 
 ## Validation & Preview
+
+Run the repository checks as your normal user, without sudo:
+
+```bash
+python3 tests/run.py
+```
+
+Tests use disposable homes/files and mocked privileged/service commands. The
+port test starts and stops only its own loopback listeners. Missing optional
+dependencies and platform-specific checks are reported as skips. GitHub Actions
+runs the same command on Linux and macOS; Portage-dependent tests also need a
+local Gentoo run. These checks do not install configuration or restart services
+on the host.
 
 Preview changes without applying them:
 
@@ -146,6 +167,10 @@ starts within a minute. Apply edits with `systemctl --user daemon-reload`;
 services stopped intentionally stay stopped, and repeated failures hit the
 start limit rather than looping indefinitely.
 
+App install/update commands also link `apps/media.network` for containers that
+require it. An existing conflicting network file is preserved and stops setup
+before service reload/restart; removing one app leaves the shared network intact.
+
 For Pulse's encrypted media disk, run `sudo ./setup/setup-media-disk.sh` once.
 It installs a polkit rule allowing only `roarc` in an active local session to
 unlock/mount the specific media disk through Nautilus without an administrator
@@ -172,8 +197,11 @@ Environment variables for LLM tools and work-related settings (GOPRIVATE, etc.) 
 - Links VSCode settings to `~/.config/Code/User/`
 
 **macOS:**
-- Links VSCode settings to `~/Library/Application Support/Code/User/`
-- Uses macOS-appropriate config directories
+- Links `Code` to `~/Library/Application Support/Code/`
+- Links the reviewed CLI/terminal configs to `~/.config/`; Linux desktop configs
+  are skipped. The explicit mapping is in `lib/shell.sh` and is shared by the
+  installer and doctor. Existing links from older installs are not migrated or
+  deleted automatically.
 
 ## Adding Tools
 

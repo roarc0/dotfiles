@@ -35,11 +35,13 @@ with tempfile.TemporaryDirectory() as directory:
         source = entrypoint.with_name(f'{name}.container')
         image = next(line.removeprefix('Image=') for line in source.read_text().splitlines() if line.startswith('Image='))
         link = units / f'{name}.container'
+        network = units / 'media.network'
         for action, failure in [('update', ''), ('update', 'pull'), ('update', 'reload'),
                                 ('stop', ''), ('stop', 'stop')]+([('remove', ''), ('remove', 'stop')] if name == 'mldonkey' else []):
             link.unlink(missing_ok=True)
             link.symlink_to(source)
             log.write_text('')
+            network.unlink(missing_ok=True)
             result = subprocess.run(['sh', str(entrypoint), action], env=dict(env, APP_FAIL=failure),
                                     capture_output=True, text=True, timeout=5)
             calls = [json.loads(line) for line in log.read_text().splitlines()]
@@ -49,6 +51,8 @@ with tempfile.TemporaryDirectory() as directory:
                 if not failure: expected.append(['systemctl', '--user', 'restart', name])
                 status = {'':0, 'pull':17, 'reload':18}[failure]
                 assert link.resolve() == source
+                if 'Network=media.network' in source.read_text() and failure != 'pull':
+                    assert network.resolve() == root / 'apps/media.network'
             elif action == 'stop' and name in ['dashboard', 'mldonkey']:
                 expected = [['systemctl', '--user', 'stop', name]]
                 status = 19 if failure else 0
@@ -71,4 +75,29 @@ with tempfile.TemporaryDirectory() as directory:
         ['podman','pull','docker.io/library/nginx:alpine'], ['systemctl','--user','daemon-reload'],
         ['systemctl','--user','start','dashboard'],
     ]
+
+    # A shared network belongs to all media apps; removal must leave it installed.
+    network.unlink(missing_ok=True)
+    for action in ['update', 'update', 'stop']:
+        result = subprocess.run(['sh', str(root / 'apps/sonarr/run.sh'), action], env=env,
+                                capture_output=True, text=True, timeout=5)
+        assert result.returncode == 0, result.stderr
+        assert network.resolve() == root / 'apps/media.network'
+    network.unlink()
+    network.write_text('custom network')
+    log.write_text('')
+    result = subprocess.run(['sh', str(root / 'apps/sonarr/run.sh'), 'update'], env=env,
+                            capture_output=True, text=True, timeout=5)
+    assert result.returncode != 0 and network.read_text() == 'custom network'
+    assert 'systemctl' not in log.read_text(), 'Conflict must stop before reload/restart'
+
+    fixture = work / 'apps/sonarr'
+    fixture.mkdir(parents=True)
+    (fixture / 'sonarr.container').write_text('[Container]\nNetwork=media.network\n')
+    log.write_text('')
+    result = subprocess.run(['sh', '-c', 'set -e; . "$1"; link_quadlet', 'sh', str(root / 'lib/apps.sh')],
+                            env=dict(env, NAME='sonarr', APP_DIR=str(fixture), QUADLET_DIR=str(work / 'empty-units')),
+                            capture_output=True, text=True, timeout=5)
+    assert result.returncode != 0 and 'Missing' in result.stderr
+    assert not log.read_text(), 'Missing dependency must stop before reload'
 print('PASS: all app updates/stops/removal variants, installation order, and failure propagation; no live services touched')

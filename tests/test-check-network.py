@@ -25,6 +25,9 @@ else:
 """,
         "curl": "#!/bin/sh\nexit 0\n",
         "sudo": "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$TEST_SUDO_LOG\"\nexit 77\n",
+        "systemctl": "#!/bin/sh\nexit 98\n",
+        "resolvectl": "#!/bin/sh\nexit 98\n",
+        "nmcli": "#!/bin/sh\nexit 98\n",
     }
     for name, content in commands.items():
         command = work / name

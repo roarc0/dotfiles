@@ -2,6 +2,7 @@
 set -e
 
 ENV_HOME="${ENV_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$ENV_HOME/lib/shell.sh"
 DOTFILES="$ENV_HOME/dotfiles"
 FIX=false
 
@@ -70,12 +71,8 @@ check_link() {
   fi
 
   if [ "$FIX" = true ]; then
-    if [ -e "$dest" ] && [ ! -L "$dest" ]; then
-      backup="$dest.bak"
-      warn "backing up $dest to $backup"
-      mv "$dest" "$backup"
-    fi
-    ln -sfn "$src" "$dest"
+    mkdir -p "$(dirname "$dest")"
+    install_link "$src" "$dest"
     ok "fixed: $dest -> $src"
   fi
 }
@@ -104,17 +101,10 @@ check_link "$DOTFILES/bashrc" "$HOME/.bashrc"
 check_link "$DOTFILES/gitconfig" "$HOME/.gitconfig"
 check_link "$DOTFILES/profile" "$HOME/.profile"
 
-# Config dir by OS
-if [ "$is_macos" = true ]; then
-  config_dir="$HOME/Library/Application Support"
-else
-  config_dir="$HOME/.config"
-fi
-
 if [ -d "$DOTFILES/config" ]; then
   for src in "$DOTFILES"/config/*; do
     [ -e "$src" ] || continue
-    dest="$config_dir/$(basename "$src")"
+    dest=$(config_destination "$src" "$is_macos") || continue
     check_link "$src" "$dest"
   done
 fi

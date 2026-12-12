@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 #
-# Track a config folder: copies it into dotfiles, removes the original,
+# Track a config folder: moves it into dotfiles
 # and creates a symlink back. Useful for managing configs across machines.
 #
 # Usage:
 #   dotfiles-track-config ~/.config/myapp
-#   dotfiles-track-config ~/.ssh
 #
 
 set -e
@@ -60,10 +59,11 @@ if [ $# -ne 1 ]; then
   exit 1
 fi
 
-SOURCE="$(eval echo "$1")"
-BASENAME="$(basename "$SOURCE")"
+SOURCE="$1"
+case "$SOURCE" in '~/'*) SOURCE="$HOME/${SOURCE#\~/}" ;; esac
 ENV_HOME="${ENV_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
-DEST="$ENV_HOME/dotfiles/config/$BASENAME"
+ENV_HOME="$(cd "$ENV_HOME" && pwd -P)"
+. "$ENV_HOME/lib/shell.sh"
 
 # Validate source exists
 if [ ! -e "$SOURCE" ]; then
@@ -71,21 +71,46 @@ if [ ! -e "$SOURCE" ]; then
   exit 1
 fi
 
+SOURCE="$(cd -- "$(dirname -- "$SOURCE")" && pwd -P)/$(basename -- "$SOURCE")"
+if [ ! -L "$SOURCE" ] && [ -d "$SOURCE" ]; then
+  SOURCE="$(cd -- "$SOURCE" && pwd -P)"
+fi
+BASENAME="$(basename "$SOURCE")"
+DEST="$ENV_HOME/dotfiles/config/$BASENAME"
+
+# Known credential stores are not portable configuration.
+case "$SOURCE/" in
+  */.ssh/*|*/.gnupg/*|*/.aws/*|*/.azure/*|*/.kube/*|*/.docker/*|*/gcloud/*|*/.env/*|*/.env.*/*)
+    err 'Refusing to track a credential store. Keep secrets outside this repository.'
+    exit 1 ;;
+esac
+
 # Check if already tracked
 if [ -L "$SOURCE" ] && [ "$(readlink "$SOURCE")" = "$DEST" ]; then
   ok "Already tracked: $SOURCE -> $DEST"
   exit 0
 fi
 
+if [ -L "$SOURCE" ]; then
+  err 'Refusing an external symlink; select the original non-sensitive config instead.'
+  exit 1
+fi
+case "$ENV_HOME/" in "$SOURCE/"*) err 'Cannot move the repository or its parent.'; exit 1 ;; esac
+case "$SOURCE/" in "$ENV_HOME/"*) err 'Config is already inside the repository.'; exit 1 ;; esac
+if [ "$SOURCE" = "$HOME" ] || [ "$SOURCE" = "$HOME/.config" ]; then
+  err 'Select an individual non-sensitive config, not the entire home or config directory.'
+  exit 1
+fi
+
 # Warn if destination exists
-if [ -e "$DEST" ]; then
+if [ -e "$DEST" ] || [ -L "$DEST" ]; then
   warn "$DEST already exists"
-  read -p "Overwrite? (y/n) " -n 1 -r
+  read -p "Back up and replace? (y/n) " -n 1 -r
   echo
   if [[ ! $REPLY =~ ^[Yy]$ ]]; then
     exit 1
   fi
-  rm -rf "$DEST"
+  backup_file "$DEST"
 fi
 
 # Create parent directory if needed
@@ -97,7 +122,7 @@ mv "$SOURCE" "$DEST"
 
 # Create symlink
 info "Linking $SOURCE <- $DEST"
-ln -sf "$DEST" "$SOURCE"
+ln -s "$DEST" "$SOURCE"
 
 ok "Config tracked: $SOURCE"
 info "Repo: $DEST"

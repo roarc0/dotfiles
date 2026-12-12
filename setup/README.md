@@ -39,7 +39,8 @@ The native user service replaces the old system updater and container variants.
   `../bin/setup-gnome` applies broader desktop preferences and installs a font.
   They remain separate because combining them would change what each command does.
 - `systemd/` contains legacy templates, not automatically enabled services.
-  `nethealth.timer` currently refers to `healthcheck.service`, which is not supplied
-  here; review that mismatch before enabling it. The network restart timer also
+  The broken `nethealth` setup was retired; this does not remove any previously
+  installed host units. Use `check-network.sh` and `syscheck --category systemd`
+  for diagnostics. The network restart timer
   deliberately restarts NetworkManager on a failed connectivity check.
 - Storage and container workflows remain under `../scripts/`.

@@ -12,6 +12,13 @@ App lifecycle helpers use the caller's `APP_DIR`, `NAME`, `IMAGE`, and
 `QUADLET_DIR`. App-specific setup and command dispatch stay in `apps/<app>/run.sh`.
 `remove_app` preserves the old stop/disable/unlink/container-removal sequence;
 apps whose `stop` only stops a service continue to call systemctl directly.
+Required `media.network` links are installed before service reload. Conflicting
+network definitions are preserved and reported; app removal leaves the network.
+
+`backup_file` stores replacements in unique `<path>.before-env.*/original`
+directories. `install_link` leaves correct links unchanged and refuses missing
+sources. `config_destination` gives the installer and doctor the same explicit
+macOS config selection; Linux keeps the full config directory selection.
 
 Canonical commands use lowercase hyphenated names without an extension. Setup
 scripts and sourced libraries use `.sh`. The previous renamed command and library

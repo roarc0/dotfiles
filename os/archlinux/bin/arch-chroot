@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 . "$ENV_HOME"/lib/shell.sh
-run_as_root
+run_as_root "$@"
 
 DEV_LVM="/dev/sdc2"
 DEV_BOOT="/dev/sdc1"

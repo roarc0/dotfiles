@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 . "$ENV_HOME"/lib/shell.sh
-run_as_root "$*"
+run_as_root "$@"
 
 ROOTDIR="$1"
 

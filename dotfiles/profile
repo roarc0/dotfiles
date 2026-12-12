@@ -90,9 +90,11 @@ case "${OSTYPE:-$(uname -s 2>/dev/null || echo unknown)}" in
             . /etc/os-release
             DISTRO_ID="${ID:-linux}"
             ENV_DISTRO="$DISTRO_ID"
-            if [ -n "${ENV_HOME:-}" ] && [ -d "$ENV_HOME/os/$DISTRO_ID" ]; then
-                OS_PROFILE_EXTRA="$ENV_HOME/os/$DISTRO_ID/profile"
-                [ -d "$ENV_HOME/os/$DISTRO_ID/bin" ] && export PATH="${ENV_HOME}/os/$DISTRO_ID/bin:${PATH}"
+            DISTRO_DIR="$DISTRO_ID"
+            [ "$DISTRO_ID" != arch ] || DISTRO_DIR=archlinux
+            if [ -n "${ENV_HOME:-}" ] && [ -d "$ENV_HOME/os/$DISTRO_DIR" ]; then
+                OS_PROFILE_EXTRA="$ENV_HOME/os/$DISTRO_DIR/profile"
+                [ -d "$ENV_HOME/os/$DISTRO_DIR/bin" ] && export PATH="${ENV_HOME}/os/$DISTRO_DIR/bin:${PATH}"
             fi
         fi
         ;;

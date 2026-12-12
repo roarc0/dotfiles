@@ -40,7 +40,21 @@ arr_set_login() {
 
 # Callers set APP_DIR, NAME, IMAGE, and QUADLET_DIR before invoking these helpers.
 link_quadlet() {
+    [ -f "$APP_DIR/$NAME.container" ] || { echo "Missing $APP_DIR/$NAME.container" >&2; return 1; }
     mkdir -p "$QUADLET_DIR"
+    if grep -qx 'Network=media.network' "$APP_DIR/$NAME.container"; then
+        network_source="$(cd "$APP_DIR/.." && pwd)/media.network"
+        network_link="$QUADLET_DIR/media.network"
+        [ -f "$network_source" ] || { echo "Missing $network_source" >&2; return 1; }
+        if [ -e "$network_link" ] || [ -L "$network_link" ]; then
+            if [ ! -L "$network_link" ] || [ "$(readlink "$network_link")" != "$network_source" ]; then
+                echo "Preserving conflicting $network_link; review it before installing." >&2
+                return 1
+            fi
+        else
+            ln -s "$network_source" "$network_link"
+        fi
+    fi
     ln -sf "$APP_DIR/$NAME.container" "$QUADLET_DIR/$NAME.container"
     systemctl --user daemon-reload
 }

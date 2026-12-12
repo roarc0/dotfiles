@@ -45,9 +45,8 @@ if [ "$UNINSTALL" = true ]; then
   fi
 
   DOTFILES="$ENV_HOME/dotfiles"
-  CONFIG_DIR="$($IS_MACOS && echo "$HOME/Library/Application Support" || echo "$HOME/.config")"
   for SRC in "$DOTFILES"/config/*; do
-    DEST="$CONFIG_DIR/$(basename "$SRC")"
+    DEST=$(config_destination "$SRC" "$IS_MACOS") || continue
     unlink_or_print "$DEST"
   done
 
@@ -81,6 +80,7 @@ fi
 
 # OS-specific setup
 if $IS_LINUX; then
+  run_or_print "mkdir -p $HOME/.config" mkdir -p "$HOME/.config"
   run_or_print "mkdir -p $HOME/.local/share/{icons,fonts}" mkdir -p "$HOME"/.local/share/{icons,fonts}
   link_or_print "$ENV_HOME/dotfiles/local/share/icons" "$HOME/.local/share/icons"
   link_or_print "$ENV_HOME/dotfiles/local/share/fonts" "$HOME/.local/share/fonts"
@@ -121,13 +121,12 @@ if $IS_MACOS; then
   fi
 fi
 
-# Link generic config files with OS-aware CONFIG_DIR
+# Link only configs supported by this platform.
 DOTFILES="$ENV_HOME/dotfiles"
-CONFIG_DIR="$($IS_MACOS && echo "$HOME/Library/Application Support" || echo "$HOME/.config")"
-run_or_print "mkdir -p $CONFIG_DIR" mkdir -p "$CONFIG_DIR"
 
 for SRC in "$DOTFILES"/config/*; do
-  DEST="$CONFIG_DIR/$(basename "$SRC")"
+  DEST=$(config_destination "$SRC" "$IS_MACOS") || continue
+  run_or_print "mkdir -p $(dirname "$DEST")" mkdir -p "$(dirname "$DEST")"
   link_or_print "$SRC" "$DEST"
 done
 
@@ -158,7 +157,9 @@ if $IS_MACOS && [ -x "$ENV_HOME/os/macos/bin/macos-apply-defaults" ]; then
   else
     read -p "Apply macOS system defaults? (y/n) " -n 1 -r
     echo
-    [ "$REPLY" = "y" ] && "$ENV_HOME/os/macos/bin/macos-apply-defaults"
+    if [ "$REPLY" = "y" ]; then
+      "$ENV_HOME/os/macos/bin/macos-apply-defaults"
+    fi
   fi
 fi
 

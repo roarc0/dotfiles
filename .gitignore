@@ -1,4 +1,14 @@
 *.log
 .env
+.env.*
+!.env.example
+*.before-env.*/
+.ssh/
+.gnupg/
+.aws/
+.azure/
+.kube/
+.docker/
+gcloud/
 .uuid
 .DS_Store

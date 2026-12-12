@@ -3,7 +3,7 @@
 
 . "$ENV_HOME"/lib/shell.sh
 
-run_as_root "$*"
+run_as_root "$@"
 
 COUNT=0
 THRESHOLD=5

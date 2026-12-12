@@ -8,7 +8,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[1]
 with tempfile.TemporaryDirectory(prefix='env-layout-') as directory:
-    work = Path(directory)
+    work = Path(directory).resolve()
     test_home = work / 'home'
     fixture = test_home / 'env'
     (fixture / 'dotfiles').mkdir(parents=True)
@@ -32,10 +32,16 @@ if [ "$ENV_OS" = macos ]; then
     [ "$BROWSER" = open ] || exit 3
     case "$PATH" in *"$ENV_HOME/os/linux/bin"*) exit 4 ;; esac
 fi
+if [ "$ENV_DISTRO" = arch ]; then
+    case "$PATH" in *"$ENV_HOME/os/archlinux/bin"*) ;; *) exit 5 ;; esac
+    case "$(alias usys)" in *aurman*) ;; *) exit 6 ;; esac
+fi
 '''
     shells = [['bash', '--noprofile', '--norc'], ['bash', '--posix'], ['zsh', '-f']]
     for shell in shells:
-        if not shutil.which(shell[0]): continue
+        if not shutil.which(shell[0]):
+            print(f'SKIP: {shell[0]} profile checks (shell not installed)')
+            continue
         for ostype, distro in [('darwin', 'macos'), ('linux-gnu', 'gentoo'),
                               ('linux-gnu', 'ubuntu'), ('linux-gnu', 'arch'), ('linux-gnu', 'unknown')]:
             release.write_text(f'ID={distro}\n')
@@ -47,7 +53,7 @@ fi
             expected_os = 'macos' if ostype == 'darwin' else 'linux'
             assert lines[:2] == [expected_os, distro], (shell, distro, lines)
             assert lines[2] == str(fixture / 'os' / expected_os / 'profile'), lines
-            extra = fixture / 'os' / distro / 'profile'
+            extra = fixture / 'os' / ('archlinux' if distro == 'arch' else distro) / 'profile'
             expected_extra = str(extra) if expected_os == 'linux' and extra.parent.is_dir() else ''
             assert lines[3] == expected_extra, lines
 

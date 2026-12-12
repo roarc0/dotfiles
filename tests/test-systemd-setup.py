@@ -23,7 +23,7 @@ with tempfile.TemporaryDirectory() as directory:
         command = work / name
         command.write_text(mock)
         command.chmod(0o755)
-    for service in ['nethealth', 'vpnhealth']:
+    for service in ['vpnhealth']:
         log = work / 'calls'
         log.write_text('')
         result = subprocess.run(['bash', str(root / 'setup' / 'systemd' / f'setup-{service}.sh')],
