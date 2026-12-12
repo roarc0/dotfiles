@@ -18,6 +18,7 @@ if (( EUID == 0 )); then
     printf 'Run usys as your normal user so Flatpak updates your user installation.\n' >&2
     exit 1
 fi
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 
 bold='' purple='' green='' red='' reset=''
 if [[ -t 1 && -z ${NO_COLOR+x} && ${TERM:-dumb} != dumb ]]; then
@@ -104,6 +105,7 @@ run 'Review configuration' sudo dispatch-conf
 # Quiet mode excludes advisory warnings such as absent service-account homes.
 run 'Check user accounts' sudo pwck -r -q
 run 'Check groups' sudo grpck -r
+run 'Retire obsolete failed merges' sudo python3 "$script_dir/clean-failed-merges"
 run 'Repair Portage metadata' sudo emaint all -f
 run 'Update certificates' sudo update-ca-certificates
 run 'Clean distfiles' sudo eclean-dist -d

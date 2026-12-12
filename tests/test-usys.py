@@ -45,6 +45,10 @@ if name == 'sudo':
         subprocess.run([os.environ['USYS_CHMOD'], args[1], *targets], check=True)
     elif args[0] == 'chown':
         raise AssertionError('The updater must not recursively change key ownership')
+    elif args[0] == 'python3':
+        assert Path(args[1]).name == 'clean-failed-merges' and Path(args[1]).is_file(), args
+        if scenario == 'merge-cleanup-failure':
+            sys.exit(5)
     elif args[0] == 'pwck':
         assert args == ['pwck', '-r', '-q'], args
         if scenario in ['account-failure', 'multiple-failures']:
@@ -98,6 +102,7 @@ with tempfile.TemporaryDirectory() as directory:
         ('multiple-failures', 2, 'Check user accounts'),
         ('key-update-failure', 3, 'Update Gentoo keys'),
         ('key-permission-failure', 4, 'Set Portage verification access'),
+        ('merge-cleanup-failure', 5, 'Retire obsolete failed merges'),
         ('interrupted', 130, 'Remove unused packages'),
         ('terminated', 143, 'Sync repositories'),
         ('flatpak-failure', 10, 'Update Flatpak applications'),
@@ -119,13 +124,13 @@ with tempfile.TemporaryDirectory() as directory:
             assert f'STOPPED  {failed_step} (exit {code})' in out, out
             assert 'Remaining steps were not run' in out and 'DONE' not in out
             assert not any('flatpak' in call for call in commands), commands
-            assert len(commands) == (15 if scenario == 'interrupted' else 4), commands
+            assert len(commands) == (16 if scenario == 'interrupted' else 4), commands
         else:
             failure_count = 2 if scenario == 'multiple-failures' else int(code != 0)
             skipped = 2 if scenario in ['missing-tree', 'wrong-tree'] else 0
-            assert f'DONE  {16 - failure_count - skipped} succeeded, {failure_count} failed, {skipped} skipped' in out, out
+            assert f'DONE  {17 - failure_count - skipped} succeeded, {failure_count} failed, {skipped} skipped' in out, out
             assert 'STOPPED' not in out
-            assert '[16] Update Flatpak applications' in out, out
+            assert '[17] Update Flatpak applications' in out, out
             if code:
                 listed = out.split('Failures:\n', 1)[1]
                 assert f'  - {failed_step} (exit {code})\n' in listed, out
@@ -142,6 +147,8 @@ with tempfile.TemporaryDirectory() as directory:
             world = next(i for i, call in enumerate(commands) if '--keep-going' in call)
             metadata = commands.index(['sudo', 'emaint', 'all', '-f'])
             assert trust < access < public < world < metadata, commands
+            cleanup = next(i for i, call in enumerate(commands) if call[1] == 'python3')
+            assert world < cleanup < metadata, commands
             if scenario != 'key-permission-failure':
                 assert keyring.stat().st_mode & 0o777 == 0o755
             for path in [keyring / 'pubring.kbx', keyring / 'trustdb.gpg']:

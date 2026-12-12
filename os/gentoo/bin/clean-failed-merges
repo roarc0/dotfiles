@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""Back up obsolete failed-merge markers; leave unresolved merges for emaint."""
+import os
+from pathlib import Path
+import shutil
+import tempfile
+
+import portage
+from portage.dep import Atom
+from portage.exception import InvalidAtom
+from portage.util import write_atomic
+
+
+def clean_failed_merges(root, vardb, portdb):
+    vdb = root / 'var/db/pkg'
+    state = root / 'var/lib/portage'
+    tracking = state / 'failed-merges'
+    lines = tracking.read_text().splitlines(keepends=True) if tracking.exists() else []
+    entries = {str(path.relative_to(vdb)): path.stat().st_mtime
+               for path in vdb.glob('*/-MERGING-*') if not path.is_symlink()}
+    for line in lines:
+        name, timestamp = line.split()
+        entries[name] = max(entries.get(name, 0), int(timestamp))
+
+    stale = []
+    for name, timestamp in entries.items():
+        parts = Path(name).parts
+        if len(parts) != 2 or not parts[1].startswith('-MERGING-'):
+            continue
+        path = vdb / name
+        if path.is_symlink() or path.parent.is_symlink():
+            continue
+        if path.exists() and (not path.is_dir() or any(path.iterdir())):
+            continue
+        cpv = f'{parts[0]}/{parts[1].removeprefix("-MERGING-")}'
+        try:
+            newer = Atom('>' + cpv)
+        except InvalidAtom:
+            continue
+        # Retire only unavailable versions superseded by a later successful install.
+        if portdb.cpv_exists(cpv):
+            continue
+        if any((vdb / installed).stat().st_mtime > timestamp
+               for installed in vardb.match(newer)):
+            stale.append(name)
+
+    if not stale:
+        print('No obsolete failed-merge records to retire.')
+        return
+
+    backup = Path(tempfile.mkdtemp(prefix='failed-merges-backup-', dir=state))
+    if tracking.exists():
+        shutil.copy2(tracking, backup / 'failed-merges')
+    for name in stale:
+        path = vdb / name
+        if path.exists():
+            shutil.copytree(path, backup / 'vdb' / name)
+            path.rmdir()  # Refuse removal if the marker is no longer empty.
+        print(f'Retired obsolete merge record: {name}')
+    if tracking.exists():
+        write_atomic(str(tracking), ''.join(line for line in lines if line.split()[0] not in stale))
+    print(f'Backup: {backup}')
+
+
+if __name__ == '__main__':
+    if os.geteuid() != 0:
+        raise SystemExit('Run clean-failed-merges with sudo.')
+    eroot = portage.settings['EROOT']
+    root = Path(eroot)
+    db = portage.db[eroot]
+    vardb = db['vartree'].dbapi
+    vardb.lock()
+    try:
+        clean_failed_merges(root, vardb, db['porttree'].dbapi)
+    finally:
+        vardb.unlock()
