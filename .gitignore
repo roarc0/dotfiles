@@ -12,3 +12,6 @@
 gcloud/
 .uuid
 .DS_Store
+
+# Generated per-machine inventory (apps/apps.sh status)
+apps/apps.status

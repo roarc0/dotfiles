@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that HTTPS conflicts stop the setup before it requests sudo."""
+"""Check that check-network tests every Tailscale Serve HTTPS address and never changes Serve."""
 import json
 import os
 from pathlib import Path
@@ -8,55 +8,53 @@ import tempfile
 
 script = Path(__file__).resolve().parents[1] / "os" / "linux" / "setup" / "system" / "check-network.sh"
 hostname = "test.example.ts.net"
+serve = {"TCP": {"443": {"HTTPS": True}, "8443": {"HTTPS": True}, "2222": {"TCPForward": "127.0.0.1:22"}},
+         "Web": {hostname + ":443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:1111"}}},
+                 hostname + ":8443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:2222"}}}}}
 
 with tempfile.TemporaryDirectory() as directory:
     work = Path(directory)
+    log = work / "calls"
+    logger = "#!/bin/sh\nprintf '%s %s\\n' \"$(basename \"$0\")\" \"$*\" >> \"$TEST_LOG\"\n"
     commands = {
-        "tailscale": """#!/usr/bin/env python3
+        "tailscale": logger + """exec python3 -c '
 import json, os, sys
-if sys.argv[1:] == ['status', '--json']:
-    print(json.dumps({'BackendState': 'Running', 'Self': {'DNSName': 'test.example.ts.net.'}}))
-elif sys.argv[1:] == ['ip', '-4']:
-    print('100.64.0.1')
-elif sys.argv[1:] == ['serve', 'status', '--json']:
-    print(os.environ['TEST_SERVE_CONFIG'])
+args = sys.argv[1:]
+if args == ["status", "--json"]:
+    print(json.dumps({"BackendState": "Running", "Self": {"DNSName": "test.example.ts.net."}}))
+elif args == ["ip", "-4"]:
+    print("100.64.0.1")
+elif args == ["serve", "status", "--json"]:
+    print(os.environ["TEST_SERVE_CONFIG"])
+elif args == ["serve", "status"]:
+    pass
 else:
-    raise SystemExit('Unexpected Tailscale command')
+    raise SystemExit("Unexpected Tailscale command")
+' "$@"
 """,
-        "curl": "#!/bin/sh\nexit 0\n",
-        "sudo": "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$TEST_SUDO_LOG\"\nexit 77\n",
-        "systemctl": "#!/bin/sh\nexit 98\n",
-        "resolvectl": "#!/bin/sh\nexit 98\n",
+        "curl": logger + "exit 0\n",
+        "sudo": logger + "exit 0\n",
+        "systemctl": "#!/bin/sh\nexit 0\n",
+        "resolvectl": "#!/bin/sh\nexit 0\n",
+        "nmcli": "#!/bin/sh\nexit 0\n",
         "uname": "#!/bin/sh\necho Linux\n",
-        "nmcli": "#!/bin/sh\nexit 98\n",
     }
     for name, content in commands.items():
         command = work / name
         command.write_text(content)
         command.chmod(0o755)
 
-    cases = [
-        ({}, True),
-        ({"TCP": {"443": {"HTTPS": True}}, "Web": {hostname + ":443": {
-            "Handlers": {"/": {"Proxy": "http://127.0.0.1:8080"}}}}}, True),
-        ({"TCP": {"443": {"HTTPS": True}}, "Web": {hostname + ":443": {
-            "Handlers": {"/": {"Proxy": "http://127.0.0.1:8989"}}}}}, True),
-        ({"Web": {hostname + ":443": {"Handlers": {
-            "/": {"Proxy": "http://127.0.0.1:8123"}}}}}, False),
-        ({"TCP": {"443": {"TCPForward": "127.0.0.1:8443"}}}, False),
-        ({"Web": {hostname + ":8989": {"Handlers": {
-            "/": {"Proxy": "http://127.0.0.1:8123"}}}}}, False),
-        ({"TCP": {"4081": {"TCPForward": "127.0.0.1:8443"}}}, False),
-    ]
-    for config, reaches_sudo in cases:
-        log = work / "sudo.log"
-        log.unlink(missing_ok=True)
-        env = dict(os.environ, PATH=f"{work}:{os.environ['PATH']}",
-                   TEST_SERVE_CONFIG=json.dumps(config), TEST_SUDO_LOG=str(log))
-        result = subprocess.run([str(script), "--fix"], env=env, capture_output=True, timeout=10)
-        assert (result.returncode == 77) == reaches_sudo, result.stderr.decode()
-        assert log.exists() == reaches_sudo
-        if reaches_sudo:
-            assert log.read_text() == "-v\n", "Unexpected privileged action"
+    env = dict(os.environ, PATH=f"{work}:{os.environ['PATH']}", TEST_LOG=str(log),
+               TEST_SERVE_CONFIG=json.dumps(serve), CHECK_NETWORK_BRIEF="1")
+    for mode in ("--check", "--fix"):
+        log.write_text("")
+        result = subprocess.run([str(script), mode], env=env, capture_output=True, text=True, timeout=30)
+        calls = log.read_text().splitlines()
+        for url in (f"https://{hostname}:443/", f"https://{hostname}:8443/"):
+            assert f"OK: Tailscale Serve {url} answers" in result.stdout, (mode, result)
+            assert any(c.startswith("curl ") and c.endswith(url) for c in calls), (mode, calls)
+        assert not any(":2222" in c for c in calls if c.startswith("curl ")), "TCP forwards are not HTTPS"
+        assert not any("serve --" in c or "serve --bg" in c for c in calls), "check-network must not change Serve"
+        assert ("sudo -v" in calls) == (mode == "--fix"), (mode, calls)
 
-print("PASS: fresh/repeated setup reaches authentication; conflicting HTTPS services are preserved")
+print("PASS: every Serve HTTPS address is checked; check-network never changes Serve; --check needs no sudo")

@@ -14,6 +14,7 @@ cd ~/env/apps
 ./apps.sh update sonarr radarr   # select apps
 ./apps.sh enable sonarr          # install/start and start on subsequent logins
 ./apps.sh disable sonarr         # stop and disable; preserve configuration/downloads
+./apps.sh serve                  # Tailscale HTTPS for running loopback-only web apps (sudo)
 ```
 
 The app list comes from `*/<app>.container`. `apps.status` is an automatically

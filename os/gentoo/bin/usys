@@ -33,8 +33,11 @@ finished=false
 current='Starting'
 SECONDS=0
 
+sudo_keepalive=
+
 summary() {
     local status=$?
+    [[ -z $sudo_keepalive ]] || kill "$sudo_keepalive" 2>/dev/null || true
     if $finished; then
         local color=$green
         (( ${#failures[@]} == 0 )) || color=$red
@@ -84,6 +87,19 @@ check_tree() {
 }
 
 printf '%susys%s — Gentoo system update\n' "$bold" "$reset"
+
+# Each step calls sudo separately, and sudo forgets the password after
+# timestamp_timeout (5 min by default). Ask once, then refresh the cached
+# credentials every minute so long steps such as emerge world do not cause a
+# fresh prompt. The loop also stops on its own if usys dies without cleanup.
+current='Authenticate sudo'
+sudo -v
+parent=$$
+( while sleep 60; do
+      kill -0 "$parent" 2>/dev/null || exit 0
+      sudo -n -v || exit 0
+  done ) >/dev/null 2>&1 </dev/null &
+sudo_keepalive=$!
 run 'Verify Gentoo repository' check_tree
 if (( last_status == 0 )); then
     run 'Reset Gentoo repository' sudo git -C /var/lib/repos/gentoo reset --hard origin/master

@@ -13,6 +13,7 @@ Run the paths below from the repository root.
 | Linux DNS, HTTPS, DuckDNS, media permissions, tmpfs | `os/linux/setup/system/` |
 | Linux filesystem creation and mount integration | `os/linux/setup/storage/` |
 | Debian-family Cloudflared, Wireshark, GRUB setup | `os/debian/setup/` |
+| Gentoo Portage build space on zram | `os/gentoo/setup/system/` |
 | Ubuntu package bundle | `os/ubuntu/setup/tools/install-tools.sh` |
 | macOS preferences, Homebrew inventory, notes | `os/macosx/setup/` |
 | Repository Git hooks | `setup/git/` |

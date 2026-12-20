@@ -43,8 +43,12 @@ if name == 'tailscale':
         print(json.dumps({'BackendState': 'Stopped' if os.environ.get('OFFLINE') else 'Running',
                           'Self': {'DNSName': 'test.example.ts.net.'}}))
         sys.exit(0)
-    print(json.dumps({'TCP': {'443': {'HTTPS': True}}, 'Web': {'test.example.ts.net:443': {'Handlers': {
-        '/': {'Proxy': 'http://127.0.0.1:8080'}}}}}))
+    if args[:3] == ['serve', 'status', '--json']:
+        print(os.environ.get('SERVE_CONFIG') or json.dumps({'TCP': {'443': {'HTTPS': True}},
+              'Web': {'test.example.ts.net:443': {'Handlers': {'/': {'Proxy': 'http://127.0.0.1:8080'}}}}}))
+        sys.exit(0)
+    sys.exit('Unexpected Tailscale command')
+if name == 'sudo':
     sys.exit(0)
 action = args[1]
 app = args[2].removesuffix('.service') if len(args) > 2 else ''
@@ -90,7 +94,7 @@ with tempfile.TemporaryDirectory() as directory:
     data = apps / 'dashboard/data'
     data.mkdir()
     (data / 'keep').write_text('app data')
-    for name in ('systemctl', 'podman', 'ss', 'tailscale'):
+    for name in ('systemctl', 'podman', 'ss', 'tailscale', 'sudo'):
         command = commands / name
         command.write_text(mock)
         command.chmod(0o755)
@@ -215,4 +219,27 @@ with tempfile.TemporaryDirectory() as directory:
     assert status()['jellyfin'][6] == 'http://127.0.0.1:8096/'
     assert status()['syncthing'][6] == 'http://127.0.0.1:8384/'
 
-print('PASS: inventory, bulk selection, timestamps, locking, native services, failure isolation and data preservation')
+    # serve: running loopback apps get HTTPS; other targets on a port are never replaced.
+    (units / 'dashboard.container').unlink()
+    for app in ('dashboard', 'sonarr'):
+        (units / f'{app}.container').symlink_to(apps / app / f'{app}.container')
+
+    def sudo_calls(calls):
+        return [c for c in calls if c[0] == 'sudo']
+    log.write_text('')
+    run('serve', 'dashboard', 'sonarr', 'jellyfin', ACTIVE='1')
+    calls = [json.loads(line) for line in log.read_text().splitlines()]
+    assert sudo_calls(calls) == [
+        ['sudo', 'tailscale', 'serve', '--bg', '--yes', '--https=443', 'http://127.0.0.1:8080'],
+        ['sudo', 'tailscale', 'serve', '--bg', '--yes', '--https=8989', 'http://127.0.0.1:8989']], calls
+    for config in [{'Web': {'test.example.ts.net:443': {'Handlers': {'/': {'Proxy': 'http://127.0.0.1:8123'}}}}},
+                   {'TCP': {'443': {'TCPForward': '127.0.0.1:8443'}}}]:
+        log.write_text('')
+        run('serve', 'dashboard', expected=1, ACTIVE='1', SERVE_CONFIG=json.dumps(config))
+        calls = [json.loads(line) for line in log.read_text().splitlines()]
+        assert not sudo_calls(calls), 'Conflicting Serve config must stop before sudo'
+    log.write_text('')
+    run('serve', 'dashboard')
+    assert not sudo_calls([json.loads(line) for line in log.read_text().splitlines()]), 'Stopped apps are not served'
+
+print('PASS: inventory, bulk selection, timestamps, locking, native services, failure isolation and data preservation, Tailscale HTTPS serving')

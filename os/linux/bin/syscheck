@@ -3,7 +3,7 @@
 # Usage: syscheck [--fix] [--category CATEGORY] [--quiet]
 #   Default: dry-run (show what needs fixing)
 #   --fix: apply changes (requires root for most fixes)
-#   --category: run only one category (disk, perf, security, services, systemd)
+#   --category: run only one category (disk, perf, security, services, systemd, network)
 #   --quiet: only show issues, skip OK items
 
 set -euo pipefail
@@ -30,7 +30,7 @@ Usage: syscheck [OPTIONS]
 Options:
   --fix              Apply fixes (default: dry-run, show only)
   --hardened         Include aggressive security fixes (may break gaming/Proton)
-  --category CAT     Run one category: disk, perf, security, services, systemd
+  --category CAT     Run one category: disk, perf, security, services, systemd, network
   --quiet            Only show issues, skip OK items
   -h, --help         Show this help
 
@@ -40,6 +40,7 @@ Categories:
   security   Kernel hardening, permissions, network, ports, vulns
   services   Unnecessary services, coredumps, debug logging
   systemd    Read-only: failed units, configuration, timers, Quadlet recovery
+  network    DNS, Tailscale and service HTTPS (skipped without Tailscale)
 
 Hardened mode enables opt-in security fixes that may impact gaming:
   - kernel.io_uring_disabled=2    (some Proton games use io_uring)
@@ -54,6 +55,7 @@ Examples:
   syscheck --category disk    # check only disk-related items
   syscheck --quiet            # only show problems
   syscheck --category systemd # system and user managers; never applies changes
+  syscheck --fix --category network  # repair DNS and Tailscale HTTPS (as your user)
 EOF
     exit 0
 }
@@ -1499,6 +1501,48 @@ check_systemd() {
 }
 
 # ============================================================
+# NETWORK: DNS, TAILSCALE, SERVICE HTTPS (os/linux/setup/system/check-network.sh)
+# ============================================================
+check_network() {
+    header "Network & Service HTTPS"
+    local script output status line runner=()
+    script="$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/../setup/system/check-network.sh"
+    if [[ ! -x "$script" ]]; then
+        info "check-network.sh not found; network checks skipped"
+        return
+    fi
+    if ! command -v tailscale >/dev/null; then
+        info "Tailscale not installed; network checks skipped"
+        return
+    fi
+    # The script restarts user services and calls sudo itself: never run it as root.
+    if [[ $EUID -eq 0 ]]; then
+        if [[ -z "${SUDO_USER:-}" || "$SUDO_USER" == root ]]; then
+            warn "Network checks need a normal user; run syscheck --category network without sudo"
+            return
+        fi
+        runner=(sudo -u "$SUDO_USER" env "XDG_RUNTIME_DIR=/run/user/$(id -u "$SUDO_USER")")
+    fi
+    $FIX && echo -e "  ${DIM}Applying DNS and Tailscale HTTPS repairs (may ask for sudo)...${NC}"
+    status=0
+    output=$("${runner[@]}" env CHECK_NETWORK_BRIEF=1 "$script" "$($FIX && echo --fix || echo --check)" 2>&1) || status=$?
+    local checks=0
+    while IFS= read -r line; do
+        case "$line" in
+            OK:\ *)   ok "${line#OK: }"; ((checks++)) || true ;;
+            FAIL:\ *) bad "${line#FAIL: }"; ((checks++)) || true ;;
+            '')       ;;
+            *)        $FIX && info "$line" ;;
+        esac
+    done <<<"$output"
+    if (( checks == 0 )); then
+        bad "Network check could not run: $(tail -n 1 <<<"$output")"
+    elif (( status != 0 )) && ! $FIX; then
+        echo -e "    ${YELLOW}→ run syscheck --fix --category network to repair${NC}"
+    fi
+}
+
+# ============================================================
 # MAIN
 # ============================================================
 echo -e "${BOLD}${CYAN}syscheck${NC} — Linux system sanity checkup"
@@ -1515,12 +1559,13 @@ fi
 echo ""
 
 case "$CATEGORY" in
-    all)       check_disk; check_perf; check_security; check_services; check_systemd ;;
+    all)       check_disk; check_perf; check_security; check_services; check_systemd; check_network ;;
     disk)      check_disk ;;
     perf)      check_perf ;;
     security)  check_security ;;
     services)  check_services ;;
     systemd)   check_systemd ;;
+    network)   check_network ;;
     *)         echo "Unknown category: $CATEGORY"; usage ;;
 esac
 
@@ -1540,6 +1585,8 @@ if [[ $ISSUES -eq 0 ]]; then
     echo -e "\n${GREEN}${BOLD}System looks good.${NC}"
 elif [[ "$CATEGORY" == systemd ]]; then
     echo -e "\nRead-only findings: review the reported units; --fix does not change systemd settings."
+elif [[ "$CATEGORY" == network ]] && ! $FIX; then
+    echo -e "\nRun ${BOLD}syscheck --fix --category network${NC} as your user to apply fixes."
 elif ! $FIX; then
     echo -e "\nRun ${BOLD}syscheck --fix${NC} (as root) to apply fixes."
 fi

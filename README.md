@@ -141,20 +141,30 @@ For bulk app updates/restarts and enable/disable, use
 [`apps/apps.sh`](apps/README.md); `./apps/apps.sh status` refreshes the
 `apps/apps.status` inventory from installed services.
 
-Install the small service dashboard, then check Linux DNS and service HTTPS:
+Install the small service dashboard, publish loopback-only web apps over
+Tailscale HTTPS, then check Linux DNS and the published addresses:
 
 ```bash
 ./apps/dashboard/run.sh install
-./os/linux/setup/system/check-network.sh
-./os/linux/setup/system/check-network.sh --fix
+./apps/apps.sh serve
+syscheck --category network
+syscheck --fix --category network
 ```
 
-`--fix` requests sudo, repairs the systemd-resolved symlink if needed, makes
-Chrome use system DNS, and enables persistent Tailscale Serve HTTPS for the
-dashboard on port 443, Sonarr on 8989, and MLDonkey on 4081. The main
-`https://<machine>.<tailnet>.ts.net/` address opens the dashboard; each app keeps
-its own port. The script restarts Sonarr with its HTTP backend on loopback so
-Tailscale can handle HTTPS on 8989. Other app links use their existing protocols.
+`apps.sh serve` enables persistent Tailscale Serve HTTPS for running apps that
+listen only on loopback: the dashboard on port 443, Sonarr on 8989, and MLDonkey
+on 4081. The main `https://<machine>.<tailnet>.ts.net/` address opens the
+dashboard; each app keeps its own port. It never replaces another target on a
+port and stops before sudo if one exists. Other app links use their existing
+protocols.
+
+The network category runs `os/linux/setup/system/check-network.sh` (which can
+also be called directly) and is part of a full `syscheck` run when Tailscale is
+installed. Under `sudo syscheck`, it runs as the invoking user. It checks
+systemd-resolved, Tailscale DNS, Chrome's DNS policy, and that every HTTPS
+address Tailscale Serve publishes answers; it knows no app names or ports.
+`--fix` requests sudo, repairs the systemd-resolved symlink if needed, and makes
+Chrome use system DNS; it never changes Tailscale Serve.
 VPN profiles and Chrome Enhanced Protection are preserved. Chrome's
 custom Secure DNS is disabled through a local policy so private VPN names can
 resolve; reload `chrome://policy` afterward. Chrome will display its managed

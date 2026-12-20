@@ -14,16 +14,18 @@ else
 fi
 
 usage() {
-    echo "Usage: $0 {status|update|restart} [APP ...]"
+    echo "Usage: $0 {status|update|restart|serve} [APP ...]"
     echo "       $0 {enable|disable} APP ..."
     echo 'update pulls/restarts enabled containers; restart includes enabled native services.'
     echo 'enable starts at login and now; disable stops without deleting app data.'
+    echo 'serve publishes running loopback-only web apps over Tailscale HTTPS (uses sudo).'
 }
 action=${1:-status}
 [[ $# == 0 ]] || shift
 case $action in
     -h|--help|help) usage; exit 0 ;;
     status|update|restart) ;;
+    serve) require_commands tailscale jq sudo || exit 1 ;;
     enable|disable) [[ $# != 0 ]] || { usage >&2; exit 2; } ;;
     *) usage >&2; exit 2 ;;
 esac
@@ -131,6 +133,33 @@ direct_url() {
     done
 }
 
+# Loopback-only web apps get Tailscale HTTPS: "<https port> <local port>".
+serve_ports() {
+    case $1 in
+        dashboard) echo '443 8080' ;;
+        mldonkey) echo '4081 4081' ;;
+        sonarr) echo '8989 8989' ;;
+        *) return 1 ;;
+    esac
+}
+
+serve_app() {
+    local name=$1 https local_port target host
+    read -r https local_port < <(serve_ports "$name") || {
+        echo "$name: no Tailscale HTTPS mapping; skipped."; return 0; }
+    [[ $state == active ]] || { echo "$name: not running; skipped."; return 0; }
+    target=http://127.0.0.1:$local_port
+    host=$(tailscale status --json | jq -er '
+        select(.BackendState == "Running") | .Self.DNSName | rtrimstr(".")') || {
+        echo 'Tailscale is not connected.' >&2; return 1; }
+    # Never replace another target on this port; check before asking for sudo.
+    tailscale serve status --json | jq -e --arg key "$host:$https" --arg port "$https" --arg target "$target" '
+        (.Web[$key].Handlers["/"] // null) as $handler | (.TCP[$port] // null) as $tcp |
+        ($handler == null or $handler == {Proxy: $target}) and ($tcp == null or $tcp == {HTTPS: true})
+    ' >/dev/null || { echo "$name: HTTPS :$https already serves another target; preserving it." >&2; return 1; }
+    sudo tailscale serve --bg --yes --https="$https" "$target"
+}
+
 snapshot() {
     local name tmp sockets serve='' ports urls update target url remote_host=''
     sockets=$(ss -H -lntu --cgroup 2>/dev/null) || sockets=''
@@ -198,6 +227,7 @@ apply_action() {
                 systemctl --user daemon-reload
             fi
             ;;
+        serve) serve_app "$name" ;;
         update|restart)
             if [[ $enabled != yes ]]; then
                 echo "$name: disabled; skipped."
