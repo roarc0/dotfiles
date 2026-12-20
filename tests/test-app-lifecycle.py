@@ -7,6 +7,9 @@ import subprocess
 import tempfile
 
 root = Path(__file__).resolve().parents[1]
+# Jellyfin reads the same media disk as the Arr apps, keeping its container path.
+for app, target in [('jellyfin', '/data/media:ro'), ('sonarr', '/media'), ('radarr', '/media')]:
+    assert f'Volume=/mnt/data/media:{target}' in (root / f'apps/{app}/{app}.container').read_text()
 mock = r'''#!/usr/bin/env python3
 import json, os, sys
 from pathlib import Path
@@ -64,6 +67,8 @@ with tempfile.TemporaryDirectory() as directory:
                 assert not link.is_symlink(), 'Removal left the Quadlet installed'
             assert calls == expected, (name, action, failure, calls)
             assert result.returncode == status, (name, action, failure, result.stderr)
+            if name == 'sonarr' and action == 'update':
+                assert (test_home / 'downloads/torrents/tv').is_dir()
 
     log.write_text('')
     result = subprocess.run(['sh', '-c', 'set -e; . "$1"; install_app', 'sh', str(root / 'lib/apps.sh')],
@@ -100,4 +105,14 @@ with tempfile.TemporaryDirectory() as directory:
                             capture_output=True, text=True, timeout=5)
     assert result.returncode != 0 and 'Missing' in result.stderr
     assert not log.read_text(), 'Missing dependency must stop before reload'
+
+    # App links, like shared network links, must not replace unrelated configuration.
+    link = units / 'dashboard.container'
+    link.unlink()
+    link.write_text('custom container')
+    log.write_text('')
+    result = subprocess.run(['sh', str(root / 'apps/dashboard/run.sh'), 'update'], env=env,
+                            capture_output=True, text=True, timeout=5)
+    assert result.returncode != 0 and link.read_text() == 'custom container'
+    assert 'systemctl' not in log.read_text()
 print('PASS: all app updates/stops/removal variants, installation order, and failure propagation; no live services touched')

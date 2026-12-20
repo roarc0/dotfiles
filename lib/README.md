@@ -28,7 +28,9 @@ App lifecycle helpers use the caller's `APP_DIR`, `NAME`, `IMAGE`, and
 `remove_app` preserves the old stop/disable/unlink/container-removal sequence;
 apps whose `stop` only stops a service continue to call systemctl directly.
 Required `media.network` links are installed before service reload. Conflicting
-network definitions are preserved and reported; app removal leaves the network.
+network and app definitions are preserved and reported; app removal leaves the network.
+`apps/apps.sh` adds bulk management and a refreshed inventory around these
+entrypoints; see `apps/README.md` for enabled-state and native-service handling.
 
 `backup_file` stores replacements in unique `<path>.before-env.*/original`
 directories. `install_link` leaves correct links unchanged and refuses missing

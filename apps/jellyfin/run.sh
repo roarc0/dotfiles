@@ -8,7 +8,7 @@ IMAGE=lscr.io/linuxserver/jellyfin:latest
 QUADLET_DIR="$HOME/.config/containers/systemd"
 
 setup() {
-    mkdir -p ~/downloads/torrents ~/media/tv ~/media/movies "$APP_DIR/config"
+    mkdir -p ~/downloads/torrents /mnt/data/media "$APP_DIR/config"
 }
 
 case "$1" in

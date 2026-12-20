@@ -137,6 +137,10 @@ dotfiles-doctor
 dotfiles-doctor --fix
 ```
 
+For bulk app updates/restarts and enable/disable, use
+[`apps/apps.sh`](apps/README.md); `./apps/apps.sh status` refreshes the
+`apps/apps.status` inventory from installed services.
+
 Install the small service dashboard, then check Linux DNS and service HTTPS:
 
 ```bash

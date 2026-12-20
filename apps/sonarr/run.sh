@@ -8,7 +8,7 @@ IMAGE=lscr.io/linuxserver/sonarr:latest
 QUADLET_DIR="$HOME/.config/containers/systemd"
 
 setup() {
-    mkdir -p ~/downloads/torrents /mnt/data/media "$APP_DIR/config"
+    mkdir -p ~/downloads/torrents/tv /mnt/data/media "$APP_DIR/config"
 }
 
 case "$1" in
@@ -24,6 +24,7 @@ case "$1" in
         remove_app
         ;;
     update)
+        mkdir -p ~/downloads/torrents/tv
         update_app
         ;;
     *)

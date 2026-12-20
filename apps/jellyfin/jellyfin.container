@@ -12,7 +12,7 @@ Environment=PGID=1000
 PublishPort=8096:8096
 Volume=%h/env/apps/jellyfin/config:/config
 Volume=%h/downloads/torrents:/data/torrents:ro
-Volume=%h/media:/data/media:ro
+Volume=/mnt/data/media:/data/media:ro
 AddDevice=/dev/dri/renderD128
 
 [Service]

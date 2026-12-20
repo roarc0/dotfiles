@@ -29,7 +29,7 @@ def run(command, label):
         print(f'FAIL: {label} timed out', flush=True)
         failed.append(label)
 
-linux_tests = {'test-syscheck.py', 'test-syscheck-detection.py', 'test-export-mount.py'}
+linux_tests = {'test-syscheck.py', 'test-syscheck-detection.py', 'test-export-mount.py', 'test-app-manager.py'}
 tests = sorted((root / 'tests').glob('test-*.py'))
 tests += sorted((root / 'tests').glob('test-*.cjs'))
 tests += sorted((root / 'apps').glob('*/test-*.cjs'))
@@ -42,6 +42,8 @@ for test in tests:
         reason = 'Gentoo Portage Python module not installed'
     elif test.name == 'test-kill-port.py' and not shutil.which('lsof'):
         reason = 'lsof not installed'
+    elif test.name == 'test-mldonkey-webui.py' and not shutil.which('node'):
+        reason = 'Node.js not installed'
     elif not interpreter:
         reason = 'Node.js not installed'
     label = str(test.relative_to(root))

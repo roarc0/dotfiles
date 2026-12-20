@@ -13,6 +13,8 @@ PublishPort=127.0.0.1:4081:4081
 Volume=%h/env/apps/mldonkey/config:/var/lib/mldonkey
 
 [Service]
+# A changed upstream bundle must not stop the download daemon; failures remain in the journal.
+ExecStartPost=-/bin/sh -c 'podman exec -i mldonkey python3 - < "%h/env/apps/mldonkey/patch-webui.py"'
 Restart=on-failure
 RestartSec=5s
 
