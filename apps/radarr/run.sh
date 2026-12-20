@@ -8,7 +8,8 @@ IMAGE=lscr.io/linuxserver/radarr:latest
 QUADLET_DIR="$HOME/.config/containers/systemd"
 
 setup() {
-    mkdir -p ~/downloads/torrents /mnt/data/media "$APP_DIR/config"
+    mkdir -p ~/downloads/torrents "$APP_DIR/config"
+    [ ! -d /mnt/data ] || mkdir -p /mnt/data/media 2>/dev/null || true
 }
 
 case "$1" in
