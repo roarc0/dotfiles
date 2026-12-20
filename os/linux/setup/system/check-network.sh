@@ -30,19 +30,6 @@ if [ "$mode" = --fix ]; then
     require_commands sudo cmp install mktemp || exit 1
     echo "Repair system DNS if needed and enable the dashboard and service HTTPS links."
     echo "Chrome Enhanced Protection and VPN profiles are left intact."
-    curl --fail --silent --show-error --max-time 10 --output /dev/null "$target"
-    curl --fail --silent --show-error --max-time 10 --output /dev/null "$sonarr"
-    # Allow migrating our old Sonarr landing page, but preserve unrelated services.
-    tailscale serve status --json | python3 -c '
-import json, sys
-s = json.load(sys.stdin)
-for port, targets in [(443, [sys.argv[2], "http://127.0.0.1:8989"]),
-                      (8989, ["http://127.0.0.1:8989"]), (4081, ["http://127.0.0.1:4081"])]:
-    handler = s.get("Web", {}).get(f"{sys.argv[1]}:{port}", {}).get("Handlers", {}).get("/")
-    assert handler is None or handler in [{"Proxy": t} for t in targets], f"HTTPS :{port} already serves another target"
-    tcp = s.get("TCP", {}).get(str(port))
-    assert tcp is None or tcp == {"HTTPS": True}, f"Port {port} already has another forwarding rule"
-' "$ts_host" "$target"
 
     sudo -v
     sudo systemctl enable --now systemd-resolved tailscaled
@@ -62,12 +49,36 @@ for port, targets in [(443, [sys.argv[2], "http://127.0.0.1:8989"]),
         sudo install -D --backup=numbered -m 644 "$tmp/chrome.json" "$policy"
     fi
     sudo resolvectl flush-caches
-    # Free Sonarr's Tailscale-facing port for TLS; its backend stays on loopback.
-    systemctl --user daemon-reload
-    systemctl --user restart sonarr
-    sudo tailscale serve --bg --yes --https=8989 "$sonarr"
-    sudo tailscale serve --bg --yes --https=4081 http://127.0.0.1:4081
-    sudo tailscale serve --bg --yes --https=443 "$target"
+
+    # Set up Tailscale HTTPS proxies for running services only.
+    # Allow migrating our old Sonarr landing page, but preserve unrelated services.
+    tailscale serve status --json | python3 -c '
+import json, sys
+s = json.load(sys.stdin)
+for port, targets in [(443, [sys.argv[2], "http://127.0.0.1:8989"]),
+                      (8989, ["http://127.0.0.1:8989"]), (4081, ["http://127.0.0.1:4081"])]:
+    handler = s.get("Web", {}).get(f"{sys.argv[1]}:{port}", {}).get("Handlers", {}).get("/")
+    assert handler is None or handler in [{"Proxy": t} for t in targets], f"HTTPS :{port} already serves another target"
+    tcp = s.get("TCP", {}).get(str(port))
+    assert tcp is None or tcp == {"HTTPS": True}, f"Port {port} already has another forwarding rule"
+' "$ts_host" "$target"
+    if curl --fail --silent --max-time 5 --output /dev/null "$target"; then
+        sudo tailscale serve --bg --yes --https=443 "$target"
+    else
+        echo "Skipping dashboard HTTPS proxy (not running on :8080)"
+    fi
+    if curl --fail --silent --max-time 5 --output /dev/null "$sonarr"; then
+        systemctl --user daemon-reload
+        systemctl --user restart sonarr
+        sudo tailscale serve --bg --yes --https=8989 "$sonarr"
+    else
+        echo "Skipping Sonarr HTTPS proxy (not running on :8989)"
+    fi
+    if curl --fail --silent --max-time 5 --output /dev/null http://127.0.0.1:4081; then
+        sudo tailscale serve --bg --yes --https=4081 http://127.0.0.1:4081
+    else
+        echo "Skipping MLDonkey HTTPS proxy (not running on :4081)"
+    fi
     echo "In Chrome, open chrome://policy and Reload policies; DnsOverHttpsMode should be off."
     echo "This local policy makes Chrome show 'Managed by your organization'."
 fi
